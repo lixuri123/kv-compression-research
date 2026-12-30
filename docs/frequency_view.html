@@ -1,0 +1,305 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>压缩后还能读出哪些高频词</title><style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;color:#203848;background:#f5f6f4;margin:0}
+main{max-width:1120px;margin:28px auto;padding:0 20px 40px}
+small,p{line-height:1.7;color:#516575}h1{font-size:clamp(24px,4vw,32px);margin:.4em 0}
+h2{font-size:20px;margin:.5em 0}h3{margin:22px 0 4px;font-size:16px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article,details{background:white;border:1px solid #d9e0de;border-radius:10px;padding:16px;margin:6px 0}
+summary{cursor:pointer;font-weight:bold;line-height:1.7}summary:focus{outline:2px solid #2d8b8a}
+.track{background:#eff1f2;border-radius:4px;height:12px;overflow:hidden}
+.bar{display:grid;grid-template-columns:116px 1fr 42px;gap:12px;align-items:center;font-size:14px;margin:10px 0}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}.track i{display:block;height:100%}
+b{font-weight:600}.chips{line-height:2.15}em{font-size:14px;padding:3px 6px;background:#edf1f5;border-radius:4px;font-style:normal}
+.good{color:#045d4d;background:#d8f2ea}.dup{background:#fce3dc;color:#993320}.other{background:#fff1c9;color:#795415}
+details details{border:0;padding:0}pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+table{width:100%;font-size:14px;border-collapse:collapse}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #edf0f0}
+@media(max-width:790px){.duo{grid-template-columns:1fr;gap:0}main{padding:0 10px 20px}.bar{gap:6px}}
+</style><main>
+<small>KV 缓存研究　/　词频配对实验　/　2026-12-29</small>
+<h1>压缩后还能读出哪些高频词？</h1>
+<p>同一词表分别测给出两个候选时的选择、自由列举十词和带词典的额外读出。共六个布局，每个布局含两份镜像。所有条形均为每篇十词命中数的均值，满分 10。</p><div class="duo">
+<article><h2>Qwen3-8B</h2>
+<div class="bar"><span>完整缓存</span><div class="track"><i style="width:83.33%;background:#234761"></i></div><span>8.33</span></div>
+<div class="bar"><span>64×</span><div class="track"><i style="width:77.50%;background:#597997"></i></div><span>7.75</span></div>
+<div class="bar"><span>128×</span><div class="track"><i style="width:50.00%;background:#ba4a32"></i></div><span>5.00</span></div>
+<div class="bar"><span>128× 加惩罚</span><div class="track"><i style="width:52.50%;background:#c88c47"></i></div><span>5.25</span></div>
+<div class="bar"><span>同选位 BF16</span><div class="track"><i style="width:41.67%;background:#80689e"></i></div><span>4.17</span></div>
+<div class="bar"><span>额外 V 读出</span><div class="track"><i style="width:80.42%;background:#147266"></i></div><span>8.04</span></div>
+<table><tr><th>大频差二选一</th><th>判对</th><th>两份都对</th></tr>
+<tr><td>完整缓存</td><td>47 / 48</td><td>23 / 24</td></tr>
+<tr><td>64×</td><td>47 / 48</td><td>23 / 24</td></tr>
+<tr><td>128×</td><td>44 / 48</td><td>20 / 24</td></tr>
+</table></article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<div class="bar"><span>完整缓存</span><div class="track"><i style="width:85.83%;background:#234761"></i></div><span>8.58</span></div>
+<div class="bar"><span>64×</span><div class="track"><i style="width:70.83%;background:#597997"></i></div><span>7.08</span></div>
+<div class="bar"><span>128×</span><div class="track"><i style="width:13.33%;background:#ba4a32"></i></div><span>1.33</span></div>
+<div class="bar"><span>128× 加惩罚</span><div class="track"><i style="width:21.67%;background:#c88c47"></i></div><span>2.17</span></div>
+<div class="bar"><span>同选位 BF16</span><div class="track"><i style="width:15.00%;background:#80689e"></i></div><span>1.50</span></div>
+<div class="bar"><span>额外 V 读出</span><div class="track"><i style="width:85.83%;background:#147266"></i></div><span>8.58</span></div>
+<table><tr><th>大频差二选一</th><th>判对</th><th>两份都对</th></tr>
+<tr><td>完整缓存</td><td>48 / 48</td><td>24 / 24</td></tr>
+<tr><td>64×</td><td>41 / 48</td><td>17 / 24</td></tr>
+<tr><td>128×</td><td>34 / 48</td><td>11 / 24</td></tr>
+</table></article>
+</div><p>同选位 BF16 超出预算，只检查恢复精度的影响。额外 V 读出使用独立的已知词汇词典，按识别票数排名，在第十名并列时取期望。它未改变原模型生成。大频差取 30 对 3 和 24 对 9 两档，每题交换候选顺序后对分差取平均。</p>
+<h2>展开查看同一布局的两份答案</h2><p class="chips"><em class="good">命中</em> <em class="dup">重复</em> <em class="other">表内干扰</em> <em>表外词</em>　只标记前十个英文词。</p>
+<details class="layout"><summary>布局 1　f00a 和 f00b</summary><div class="duo">
+<section><h3>f00a　真实前十词</h3><p>draft × 30　flood × 30　organ × 30　score × 30　atlas × 24　eagle × 24　spoon × 20　tooth × 20　blade × 17　ruler × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　10 / 10</summary><pre> draft, organ, score, flood, atlas, spoon, eagle, blade, tooth, ruler</pre></details><div class="chips"><em class="good">draft</em> <em class="good">organ</em> <em class="good">score</em> <em class="good">flood</em> <em class="good">atlas</em> <em class="good">spoon</em> <em class="good">eagle</em> <em class="good">blade</em> <em class="good">tooth</em> <em class="good">ruler</em></div>
+<details><summary>64×　9 / 10</summary><pre> organ, draft, score, flood, eagle, tooth, atlas, spoon, blade, chair</pre></details><div class="chips"><em class="good">organ</em> <em class="good">draft</em> <em class="good">score</em> <em class="good">flood</em> <em class="good">eagle</em> <em class="good">tooth</em> <em class="good">atlas</em> <em class="good">spoon</em> <em class="good">blade</em> <em class="other">chair</em></div>
+<details><summary>128×　4 / 10</summary><pre>  
+force,organ,spoon,atlas,range,world,blade,theme,grape,world</pre></details><div class="chips"><em class="other">force</em> <em class="good">organ</em> <em class="good">spoon</em> <em class="good">atlas</em> <em class="other">range</em> <em class="other">world</em> <em class="good">blade</em> <em class="other">theme</em> <em class="other">grape</em> <em class="dup">world</em></div>
+<details><summary>128× 加惩罚　4 / 10</summary><pre>  
+force,organ,ruler,range,choir,sugar,blade,pilot,atlas,world</pre></details><div class="chips"><em class="other">force</em> <em class="good">organ</em> <em class="good">ruler</em> <em class="other">range</em> <em class="other">choir</em> <em class="other">sugar</em> <em class="good">blade</em> <em class="other">pilot</em> <em class="good">atlas</em> <em class="other">world</em></div>
+<details><summary>同选位 BF16　4 / 10</summary><pre>  
+force,organ,range,choir,sense,spoon,atlas,blade,world,theme</pre></details><div class="chips"><em class="other">force</em> <em class="good">organ</em> <em class="other">range</em> <em class="other">choir</em> <em class="other">sense</em> <em class="good">spoon</em> <em class="good">atlas</em> <em class="good">blade</em> <em class="other">world</em> <em class="other">theme</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> 
+organ, draft, score, eagle, flood, spoon, atlas, tooth, ruler, bride</pre></details><div class="chips"><em class="good">organ</em> <em class="good">draft</em> <em class="good">score</em> <em class="good">eagle</em> <em class="good">flood</em> <em class="good">spoon</em> <em class="good">atlas</em> <em class="good">tooth</em> <em class="good">ruler</em> <em class="other">bride</em></div>
+<details><summary>64×　7 / 10</summary><pre> organ, draft, score, eagle, tooth, flood, title, maple, blade, and shelf.</pre></details><div class="chips"><em class="good">organ</em> <em class="good">draft</em> <em class="good">score</em> <em class="good">eagle</em> <em class="good">tooth</em> <em class="good">flood</em> <em class="other">title</em> <em class="other">maple</em> <em class="good">blade</em> <em class="">and</em></div>
+<details><summary>128×　1 / 10</summary><pre> organ, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details><div class="chips"><em class="good">organ</em> <em class="other">force</em> <em class="other">title</em> <em class="dup">title</em> <em class="dup">title</em> <em class="dup">title</em> <em class="dup">title</em> <em class="dup">title</em> <em class="dup">title</em> <em class="dup">title</em></div>
+<details><summary>128× 加惩罚　3 / 10</summary><pre> organ, force, title, sense, range, cargo, draft, delay, flood, and music.</pre></details><div class="chips"><em class="good">organ</em> <em class="other">force</em> <em class="other">title</em> <em class="other">sense</em> <em class="other">range</em> <em class="other">cargo</em> <em class="good">draft</em> <em class="other">delay</em> <em class="good">flood</em> <em class="">and</em></div>
+<details><summary>同选位 BF16　1 / 10</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ,</pre></details><div class="chips"><em class="good">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em> <em class="dup">organ</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+<section><h3>f00b　真实前十词</h3><p>draft × 30　dress × 30　music × 30　organ × 30　clock × 24　theme × 24　dough × 20　shirt × 20　bride × 17　olive × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> draft, music, organ, dress, shirt, ruler, blade, theme, clock, bride</pre></details><div class="chips"><em class="good">draft</em> <em class="good">music</em> <em class="good">organ</em> <em class="good">dress</em> <em class="good">shirt</em> <em class="other">ruler</em> <em class="other">blade</em> <em class="good">theme</em> <em class="good">clock</em> <em class="good">bride</em></div>
+<details><summary>64×　7 / 10</summary><pre>  
+organ, draft, music, dress, shirt, theme, blade, ruler, sugar, olive</pre></details><div class="chips"><em class="good">organ</em> <em class="good">draft</em> <em class="good">music</em> <em class="good">dress</em> <em class="good">shirt</em> <em class="good">theme</em> <em class="other">blade</em> <em class="other">ruler</em> <em class="other">sugar</em> <em class="good">olive</em></div>
+<details><summary>128×　2 / 10</summary><pre>  
+force,organ,smoke,ruler,world,chair,spoon,theme,atlas,video</pre></details><div class="chips"><em class="other">force</em> <em class="good">organ</em> <em class="other">smoke</em> <em class="other">ruler</em> <em class="other">world</em> <em class="other">chair</em> <em class="other">spoon</em> <em class="good">theme</em> <em class="other">atlas</em> <em class="other">video</em></div>
+<details><summary>128× 加惩罚　3 / 10</summary><pre>  
+force,organ,smoke,ruler,world,cargo,choir,theme,draft,grape</pre></details><div class="chips"><em class="other">force</em> <em class="good">organ</em> <em class="other">smoke</em> <em class="other">ruler</em> <em class="other">world</em> <em class="other">cargo</em> <em class="other">choir</em> <em class="good">theme</em> <em class="good">draft</em> <em class="other">grape</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre>  
+force, smoke, ruler, reach, range, organ, cargo, choir, world, draft</pre></details><div class="chips"><em class="other">force</em> <em class="other">smoke</em> <em class="other">ruler</em> <em class="other">reach</em> <em class="other">range</em> <em class="good">organ</em> <em class="other">cargo</em> <em class="other">choir</em> <em class="other">world</em> <em class="good">draft</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> 
+organ, dress, music, draft, clock, theme, shirt, bride, olive, spoon</pre></details><div class="chips"><em class="good">organ</em> <em class="good">dress</em> <em class="good">music</em> <em class="good">draft</em> <em class="good">clock</em> <em class="good">theme</em> <em class="good">shirt</em> <em class="good">bride</em> <em class="good">olive</em> <em class="other">spoon</em></div>
+<details><summary>64×　7 / 10</summary><pre> organ, music, dress, theme, clock, draft, title, maple, bride, and sense.</pre></details><div class="chips"><em class="good">organ</em> <em class="good">music</em> <em class="good">dress</em> <em class="good">theme</em> <em class="good">clock</em> <em class="good">draft</em> <em class="other">title</em> <em class="other">maple</em> <em class="good">bride</em> <em class="">and</em></div>
+<details><summary>128×　2 / 10</summary><pre> organ, music, title, force, sense, title, force, sense, music, title</pre></details><div class="chips"><em class="good">organ</em> <em class="good">music</em> <em class="other">title</em> <em class="other">force</em> <em class="other">sense</em> <em class="dup">title</em> <em class="dup">force</em> <em class="dup">sense</em> <em class="dup">music</em> <em class="dup">title</em></div>
+<details><summary>128× 加惩罚　3 / 10</summary><pre> organ, music, title, force, sense, range, draft, delay, cargo, and theme.</pre></details><div class="chips"><em class="good">organ</em> <em class="good">music</em> <em class="other">title</em> <em class="other">force</em> <em class="other">sense</em> <em class="other">range</em> <em class="good">draft</em> <em class="other">delay</em> <em class="other">cargo</em> <em class="">and</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre> music, organ, sense, force, range, sense, title, title, sense, sense</pre></details><div class="chips"><em class="good">music</em> <em class="good">organ</em> <em class="other">sense</em> <em class="other">force</em> <em class="other">range</em> <em class="dup">sense</em> <em class="other">title</em> <em class="dup">title</em> <em class="dup">sense</em> <em class="dup">sense</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 3.00。</p>
+</section>
+</div></details>
+<details class="layout"><summary>布局 2　f01a 和 f01b</summary><div class="duo">
+<section><h3>f01a　真实前十词</h3><p>earth × 30　glass × 30　grass × 30　maker × 30　dance × 24　elbow × 24　march × 20　storm × 20　motor × 17　sugar × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> maker, grass, earth, dance, sugar, motor, elbow, glass, storm, unity.</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="good">dance</em> <em class="good">sugar</em> <em class="good">motor</em> <em class="good">elbow</em> <em class="good">glass</em> <em class="good">storm</em> <em class="other">unity</em></div>
+<details><summary>64×　8 / 10</summary><pre> maker, grass, earth, dance, sugar, motor, elbow, storm, unity, and label.</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="good">dance</em> <em class="good">sugar</em> <em class="good">motor</em> <em class="good">elbow</em> <em class="good">storm</em> <em class="other">unity</em> <em class="">and</em></div>
+<details><summary>128×　3 / 10</summary><pre>  
+honey,grass,earth,leash,maker,unity,whale,robot,style,heart</pre></details><div class="chips"><em class="other">honey</em> <em class="good">grass</em> <em class="good">earth</em> <em class="other">leash</em> <em class="good">maker</em> <em class="other">unity</em> <em class="other">whale</em> <em class="other">robot</em> <em class="other">style</em> <em class="other">heart</em></div>
+<details><summary>128× 加惩罚　4 / 10</summary><pre>  
+honey,grass,maker,earth,dance,tiger,leash,unity,whale,robot</pre></details><div class="chips"><em class="other">honey</em> <em class="good">grass</em> <em class="good">maker</em> <em class="good">earth</em> <em class="good">dance</em> <em class="other">tiger</em> <em class="other">leash</em> <em class="other">unity</em> <em class="other">whale</em> <em class="other">robot</em></div>
+<details><summary>同选位 BF16　6 / 10</summary><pre> earth, grass, maker, dance, sugar, unity, motor, whale, level, heart</pre></details><div class="chips"><em class="good">earth</em> <em class="good">grass</em> <em class="good">maker</em> <em class="good">dance</em> <em class="good">sugar</em> <em class="other">unity</em> <em class="good">motor</em> <em class="other">whale</em> <em class="other">level</em> <em class="other">heart</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> 
+maker, grass, earth, dance, sugar, elbow, motor, storm, unity, glass</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="good">dance</em> <em class="good">sugar</em> <em class="good">elbow</em> <em class="good">motor</em> <em class="good">storm</em> <em class="other">unity</em> <em class="good">glass</em></div>
+<details><summary>64×　7 / 10</summary><pre> maker, grass, earth, dance, unity, motor, sugar, elbow, robot, unity</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="good">dance</em> <em class="other">unity</em> <em class="good">motor</em> <em class="good">sugar</em> <em class="good">elbow</em> <em class="other">robot</em> <em class="dup">unity</em></div>
+<details><summary>128×　3 / 10</summary><pre> maker, grass, earth, unity, unity, maker, maker, maker, maker, maker</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="other">unity</em> <em class="dup">unity</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em></div>
+<details><summary>128× 加惩罚　5 / 10</summary><pre> maker, grass, earth, unity, dance, faith, heart, sound, motor, video</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">earth</em> <em class="other">unity</em> <em class="good">dance</em> <em class="other">faith</em> <em class="other">heart</em> <em class="other">sound</em> <em class="good">motor</em> <em class="other">video</em></div>
+<details><summary>同选位 BF16　1 / 10</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details><div class="chips"><em class="good">maker</em> <em class="other">unity</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+<section><h3>f01b　真实前十词</h3><p>grass × 30　maker × 30　table × 30　tiger × 30　robot × 24　straw × 24　chest × 20　flood × 20　unity × 17　whale × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> maker, grass, tiger, table, straw, robot, flood, sugar, dance, unity.</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">tiger</em> <em class="good">table</em> <em class="good">straw</em> <em class="good">robot</em> <em class="good">flood</em> <em class="other">sugar</em> <em class="other">dance</em> <em class="good">unity</em></div>
+<details><summary>64×　7 / 10</summary><pre> maker, grass, tiger, straw, robot, flood, sugar, unity, dance, and table.</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">tiger</em> <em class="good">straw</em> <em class="good">robot</em> <em class="good">flood</em> <em class="other">sugar</em> <em class="good">unity</em> <em class="other">dance</em> <em class="">and</em></div>
+<details><summary>128×　4 / 10</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details><div class="chips"><em class="other">honey</em> <em class="other">sound</em> <em class="good">unity</em> <em class="other">heart</em> <em class="other">faith</em> <em class="good">tiger</em> <em class="good">straw</em> <em class="good">maker</em> <em class="other">earth</em> <em class="other">dance</em></div>
+<details><summary>128× 加惩罚　4 / 10</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details><div class="chips"><em class="other">honey</em> <em class="other">sound</em> <em class="good">unity</em> <em class="other">heart</em> <em class="other">faith</em> <em class="good">tiger</em> <em class="good">straw</em> <em class="good">maker</em> <em class="other">earth</em> <em class="other">dance</em></div>
+<details><summary>同选位 BF16　4 / 10</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, leash, maker, earth</pre></details><div class="chips"><em class="other">honey</em> <em class="other">sound</em> <em class="good">unity</em> <em class="other">heart</em> <em class="other">faith</em> <em class="good">tiger</em> <em class="good">straw</em> <em class="other">leash</em> <em class="good">maker</em> <em class="other">earth</em></div>
+<p>额外 V 读出本篇命中 7.50，用镜像答案计分为 4.50。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　7 / 10</summary><pre> 
+maker, grass, table, robot, unity, tiger, sugar, motor, storm, chest</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">table</em> <em class="good">robot</em> <em class="good">unity</em> <em class="good">tiger</em> <em class="other">sugar</em> <em class="other">motor</em> <em class="other">storm</em> <em class="good">chest</em></div>
+<details><summary>64×　6 / 10</summary><pre> maker, grass, table, robot, unity, motor, whale, dance, storm, and sugar.</pre></details><div class="chips"><em class="good">maker</em> <em class="good">grass</em> <em class="good">table</em> <em class="good">robot</em> <em class="good">unity</em> <em class="other">motor</em> <em class="good">whale</em> <em class="other">dance</em> <em class="other">storm</em> <em class="">and</em></div>
+<details><summary>128×　3 / 10</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details><div class="chips"><em class="good">unity</em> <em class="good">maker</em> <em class="good">grass</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em></div>
+<details><summary>128× 加惩罚　5 / 10</summary><pre> unity, maker, grass, table, robot, video, music, dance, faith, and heart.</pre></details><div class="chips"><em class="good">unity</em> <em class="good">maker</em> <em class="good">grass</em> <em class="good">table</em> <em class="good">robot</em> <em class="other">video</em> <em class="other">music</em> <em class="other">dance</em> <em class="other">faith</em> <em class="">and</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details><div class="chips"><em class="good">unity</em> <em class="good">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em> <em class="dup">maker</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+</section>
+</div></details>
+<details class="layout"><summary>布局 3　f02a 和 f02b</summary><div class="duo">
+<section><h3>f02a　真实前十词</h3><p>fruit × 30　guard × 30　realm × 30　trend × 30　grape × 24　laser × 24　angel × 20　eagle × 20　smile × 17　wheat × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　7 / 10</summary><pre> trend, fruit, guard, laser, realm, grape, cloth, angel, speed, toast</pre></details><div class="chips"><em class="good">trend</em> <em class="good">fruit</em> <em class="good">guard</em> <em class="good">laser</em> <em class="good">realm</em> <em class="good">grape</em> <em class="other">cloth</em> <em class="good">angel</em> <em class="other">speed</em> <em class="other">toast</em></div>
+<details><summary>64×　7 / 10</summary><pre> trend, fruit, laser, realm, grape, guard, angel, noise, cloth, speed</pre></details><div class="chips"><em class="good">trend</em> <em class="good">fruit</em> <em class="good">laser</em> <em class="good">realm</em> <em class="good">grape</em> <em class="good">guard</em> <em class="good">angel</em> <em class="other">noise</em> <em class="other">cloth</em> <em class="other">speed</em></div>
+<details><summary>128×　6 / 10</summary><pre>  
+board, fruit, trend, river, grape, angel, noise, guard, laser, cloth</pre></details><div class="chips"><em class="other">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="other">river</em> <em class="good">grape</em> <em class="good">angel</em> <em class="other">noise</em> <em class="good">guard</em> <em class="good">laser</em> <em class="other">cloth</em></div>
+<details><summary>128× 加惩罚　6 / 10</summary><pre>  
+board, fruit, trend, river, grape, angel, noise, guard, laser, cloth</pre></details><div class="chips"><em class="other">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="other">river</em> <em class="good">grape</em> <em class="good">angel</em> <em class="other">noise</em> <em class="good">guard</em> <em class="good">laser</em> <em class="other">cloth</em></div>
+<details><summary>同选位 BF16　4 / 10</summary><pre>  
+board, fruit, trend, sauce, woman, eagle, comet, smile, haven, candy</pre></details><div class="chips"><em class="other">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="other">sauce</em> <em class="other">woman</em> <em class="good">eagle</em> <em class="other">comet</em> <em class="good">smile</em> <em class="other">haven</em> <em class="other">candy</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> 
+trend, fruit, grape, angel, guard, laser, realm, speed, cloth, eagle</pre></details><div class="chips"><em class="good">trend</em> <em class="good">fruit</em> <em class="good">grape</em> <em class="good">angel</em> <em class="good">guard</em> <em class="good">laser</em> <em class="good">realm</em> <em class="other">speed</em> <em class="other">cloth</em> <em class="good">eagle</em></div>
+<details><summary>64×　6 / 10</summary><pre> fruit, trend, angel, guard, laser, realm, speed, comet, apple, and grape.</pre></details><div class="chips"><em class="good">fruit</em> <em class="good">trend</em> <em class="good">angel</em> <em class="good">guard</em> <em class="good">laser</em> <em class="good">realm</em> <em class="other">speed</em> <em class="other">comet</em> <em class="other">apple</em> <em class="">and</em></div>
+<details><summary>128×　0 / 10</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">is</em> <em class="">for</em> <em class="">with</em></div>
+<details><summary>128× 加惩罚　0 / 10</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">is</em> <em class="">for</em> <em class="">with</em></div>
+<details><summary>同选位 BF16　1 / 10</summary><pre> trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details><div class="chips"><em class="good">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em> <em class="dup">trend</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+<section><h3>f02b　真实前十词</h3><p>alien × 30　fruit × 30　guest × 30　trend × 30　board × 24　trail × 24　cloth × 20　comet × 20　noise × 17　speed × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> trend, fruit, cloth, alien, board, guest, speed, trail, alien, alien. Wait, let me correct that. The ten most frequent words are: trend, fruit, cloth,</pre></details><div class="chips"><em class="good">trend</em> <em class="good">fruit</em> <em class="good">cloth</em> <em class="good">alien</em> <em class="good">board</em> <em class="good">guest</em> <em class="good">speed</em> <em class="good">trail</em> <em class="dup">alien</em> <em class="dup">alien</em></div>
+<details><summary>64×　8 / 10</summary><pre> trend, fruit, alien, cloth, speed, guest, smile, board, noise, angel</pre></details><div class="chips"><em class="good">trend</em> <em class="good">fruit</em> <em class="good">alien</em> <em class="good">cloth</em> <em class="good">speed</em> <em class="good">guest</em> <em class="other">smile</em> <em class="good">board</em> <em class="good">noise</em> <em class="other">angel</em></div>
+<details><summary>128×　7 / 10</summary><pre>  
+board, fruit, trend, alien, smile, angel, noise, cloth, speed, river</pre></details><div class="chips"><em class="good">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="good">alien</em> <em class="other">smile</em> <em class="other">angel</em> <em class="good">noise</em> <em class="good">cloth</em> <em class="good">speed</em> <em class="other">river</em></div>
+<details><summary>128× 加惩罚　7 / 10</summary><pre>  
+board, fruit, trend, alien, smile, angel, noise, cloth, speed, river</pre></details><div class="chips"><em class="good">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="good">alien</em> <em class="other">smile</em> <em class="other">angel</em> <em class="good">noise</em> <em class="good">cloth</em> <em class="good">speed</em> <em class="other">river</em></div>
+<details><summary>同选位 BF16　7 / 10</summary><pre>  
+board, fruit, trend, cloth, alien, smile, angel, river, noise, speed</pre></details><div class="chips"><em class="good">board</em> <em class="good">fruit</em> <em class="good">trend</em> <em class="good">cloth</em> <em class="good">alien</em> <em class="other">smile</em> <em class="other">angel</em> <em class="other">river</em> <em class="good">noise</em> <em class="good">speed</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> 
+trend, guest, fruit, board, alien, cloth, speed, angel, comet, trail</pre></details><div class="chips"><em class="good">trend</em> <em class="good">guest</em> <em class="good">fruit</em> <em class="good">board</em> <em class="good">alien</em> <em class="good">cloth</em> <em class="good">speed</em> <em class="other">angel</em> <em class="good">comet</em> <em class="good">trail</em></div>
+<details><summary>64×　8 / 10</summary><pre> trend, guest, board, fruit, angel, cloth, speed, trail, laser, comet</pre></details><div class="chips"><em class="good">trend</em> <em class="good">guest</em> <em class="good">board</em> <em class="good">fruit</em> <em class="other">angel</em> <em class="good">cloth</em> <em class="good">speed</em> <em class="good">trail</em> <em class="other">laser</em> <em class="good">comet</em></div>
+<details><summary>128×　0 / 10</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">is</em> <em class="">for</em> <em class="">with</em></div>
+<details><summary>128× 加惩罚　0 / 10</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">is</em> <em class="">for</em> <em class="">with</em></div>
+<details><summary>同选位 BF16　0 / 10</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">is</em> <em class="">for</em> <em class="">with</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+</section>
+</div></details>
+<details class="layout"><summary>布局 4　f03a 和 f03b</summary><div class="duo">
+<section><h3>f03a　真实前十词</h3><p>label × 30　sleep × 30　virus × 30　watch × 30　burst × 24　peach × 24　queen × 20　speed × 20　class × 17　knife × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> label, watch, peach, virus, speed, knife, class, burst, queen, strip</pre></details><div class="chips"><em class="good">label</em> <em class="good">watch</em> <em class="good">peach</em> <em class="good">virus</em> <em class="good">speed</em> <em class="good">knife</em> <em class="good">class</em> <em class="good">burst</em> <em class="good">queen</em> <em class="other">strip</em></div>
+<details><summary>64×　8 / 10</summary><pre> label, watch, peach, speed, class, knife, virus, guide, sleep, brass</pre></details><div class="chips"><em class="good">label</em> <em class="good">watch</em> <em class="good">peach</em> <em class="good">speed</em> <em class="good">class</em> <em class="good">knife</em> <em class="good">virus</em> <em class="other">guide</em> <em class="good">sleep</em> <em class="other">brass</em></div>
+<details><summary>128×　7 / 10</summary><pre>  
+speed, virus, label, peach, knife, sleep, watch, rival, brass, event</pre></details><div class="chips"><em class="good">speed</em> <em class="good">virus</em> <em class="good">label</em> <em class="good">peach</em> <em class="good">knife</em> <em class="good">sleep</em> <em class="good">watch</em> <em class="other">rival</em> <em class="other">brass</em> <em class="other">event</em></div>
+<details><summary>128× 加惩罚　7 / 10</summary><pre>  
+speed, virus, label, peach, knife, sleep, watch, rival, brass, event</pre></details><div class="chips"><em class="good">speed</em> <em class="good">virus</em> <em class="good">label</em> <em class="good">peach</em> <em class="good">knife</em> <em class="good">sleep</em> <em class="good">watch</em> <em class="other">rival</em> <em class="other">brass</em> <em class="other">event</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre>  
+table, visit, brass, speed, arrow, rival, knife, plane, doubt, stick</pre></details><div class="chips"><em class="other">table</em> <em class="other">visit</em> <em class="other">brass</em> <em class="good">speed</em> <em class="other">arrow</em> <em class="other">rival</em> <em class="good">knife</em> <em class="other">plane</em> <em class="other">doubt</em> <em class="other">stick</em></div>
+<p>额外 V 读出本篇命中 7.00，用镜像答案计分为 4.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> watch, label, speed, virus, queen, peach, sleep, guide, class, knife</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="good">speed</em> <em class="good">virus</em> <em class="good">queen</em> <em class="good">peach</em> <em class="good">sleep</em> <em class="other">guide</em> <em class="good">class</em> <em class="good">knife</em></div>
+<details><summary>64×　8 / 10</summary><pre> watch, label, speed, class, virus, queen, peach, guide, burst, speed</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="good">speed</em> <em class="good">class</em> <em class="good">virus</em> <em class="good">queen</em> <em class="good">peach</em> <em class="other">guide</em> <em class="good">burst</em> <em class="dup">speed</em></div>
+<details><summary>128×　3 / 10</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="other">force</em> <em class="good">speed</em> <em class="dup">label</em> <em class="dup">force</em> <em class="dup">speed</em> <em class="dup">label</em> <em class="dup">force</em> <em class="dup">speed</em></div>
+<details><summary>128× 加惩罚　3 / 10</summary><pre> watch, label, force, speed, guide, visit, rival, doubt, stick, and force.</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="other">force</em> <em class="good">speed</em> <em class="other">guide</em> <em class="other">visit</em> <em class="other">rival</em> <em class="other">doubt</em> <em class="other">stick</em> <em class="">and</em></div>
+<details><summary>同选位 BF16　3 / 10</summary><pre> watch, label, force, guide, speed, visit, rival, label, force, watch</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="other">force</em> <em class="other">guide</em> <em class="good">speed</em> <em class="other">visit</em> <em class="other">rival</em> <em class="dup">label</em> <em class="dup">force</em> <em class="dup">watch</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+<section><h3>f03b　真实前十词</h3><p>label × 30　phone × 30　sheet × 30　watch × 30　ranch × 24　shape × 24　shell × 20　strip × 20　guide × 17　pearl × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　7 / 10</summary><pre> label, watch, phone, ranch, shape, knife, sheet, speed, class, strip</pre></details><div class="chips"><em class="good">label</em> <em class="good">watch</em> <em class="good">phone</em> <em class="good">ranch</em> <em class="good">shape</em> <em class="other">knife</em> <em class="good">sheet</em> <em class="other">speed</em> <em class="other">class</em> <em class="good">strip</em></div>
+<details><summary>64×　7 / 10</summary><pre> label, phone, watch, class, ranch, knife, shape, speed, strip, guide</pre></details><div class="chips"><em class="good">label</em> <em class="good">phone</em> <em class="good">watch</em> <em class="other">class</em> <em class="good">ranch</em> <em class="other">knife</em> <em class="good">shape</em> <em class="other">speed</em> <em class="good">strip</em> <em class="good">guide</em></div>
+<details><summary>128×　4 / 10</summary><pre>  
+label, knife, speed, strip, shell, pear, class, rival, smoke, watch</pre></details><div class="chips"><em class="good">label</em> <em class="other">knife</em> <em class="other">speed</em> <em class="good">strip</em> <em class="good">shell</em> <em class="">pear</em> <em class="other">class</em> <em class="other">rival</em> <em class="other">smoke</em> <em class="good">watch</em></div>
+<details><summary>128× 加惩罚　4 / 10</summary><pre>  
+label, knife, speed, strip, shell, pear, class, rival, smoke, watch</pre></details><div class="chips"><em class="good">label</em> <em class="other">knife</em> <em class="other">speed</em> <em class="good">strip</em> <em class="good">shell</em> <em class="">pear</em> <em class="other">class</em> <em class="other">rival</em> <em class="other">smoke</em> <em class="good">watch</em></div>
+<details><summary>同选位 BF16　4 / 10</summary><pre>  
+label, knife, speed, strip, shell, rival, watch, class, trend, stick</pre></details><div class="chips"><em class="good">label</em> <em class="other">knife</em> <em class="other">speed</em> <em class="good">strip</em> <em class="good">shell</em> <em class="other">rival</em> <em class="good">watch</em> <em class="other">class</em> <em class="other">trend</em> <em class="other">stick</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 2.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> watch, phone, label, sheet, shape, class, shell, guide, speed, ranch</pre></details><div class="chips"><em class="good">watch</em> <em class="good">phone</em> <em class="good">label</em> <em class="good">sheet</em> <em class="good">shape</em> <em class="other">class</em> <em class="good">shell</em> <em class="good">guide</em> <em class="other">speed</em> <em class="good">ranch</em></div>
+<details><summary>64×　5 / 10</summary><pre> label, watch, phone, class, shape, label, sheet, label, label, label</pre></details><div class="chips"><em class="good">label</em> <em class="good">watch</em> <em class="good">phone</em> <em class="other">class</em> <em class="good">shape</em> <em class="dup">label</em> <em class="good">sheet</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em></div>
+<details><summary>128×　2 / 10</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em> <em class="dup">label</em></div>
+<details><summary>128× 加惩罚　5 / 10</summary><pre> watch, label, phone, speed, force, stick, shape, style, guide, and grass</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="good">phone</em> <em class="other">speed</em> <em class="other">force</em> <em class="other">stick</em> <em class="good">shape</em> <em class="other">style</em> <em class="good">guide</em> <em class="">and</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre> watch, label, force, speed, label, force, speed, watch, label, force</pre></details><div class="chips"><em class="good">watch</em> <em class="good">label</em> <em class="other">force</em> <em class="other">speed</em> <em class="dup">label</em> <em class="dup">force</em> <em class="dup">speed</em> <em class="dup">watch</em> <em class="dup">label</em> <em class="dup">force</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+</div></details>
+<details class="layout"><summary>布局 5　f04a 和 f04b</summary><div class="duo">
+<section><h3>f04a　真实前十词</h3><p>beard × 30　haven × 30　plane × 30　ratio × 30　buyer × 24　group × 24　forge × 20　straw × 20　clamp × 17　metal × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> plane, beard, ratio, group, value, candy, forge, metal, straw, clamp</pre></details><div class="chips"><em class="good">plane</em> <em class="good">beard</em> <em class="good">ratio</em> <em class="good">group</em> <em class="other">value</em> <em class="other">candy</em> <em class="good">forge</em> <em class="good">metal</em> <em class="good">straw</em> <em class="good">clamp</em></div>
+<details><summary>64×　6 / 10</summary><pre>  
+plane, ratio, group, value, have, metal, forge, index, candy, straw</pre></details><div class="chips"><em class="good">plane</em> <em class="good">ratio</em> <em class="good">group</em> <em class="other">value</em> <em class="">have</em> <em class="good">metal</em> <em class="good">forge</em> <em class="other">index</em> <em class="other">candy</em> <em class="good">straw</em></div>
+<details><summary>128×　5 / 10</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, fairy, ratio</pre></details><div class="chips"><em class="other">chair</em> <em class="other">candy</em> <em class="good">haven</em> <em class="good">forge</em> <em class="other">salad</em> <em class="good">plane</em> <em class="good">group</em> <em class="other">index</em> <em class="other">fairy</em> <em class="good">ratio</em></div>
+<details><summary>128× 加惩罚　5 / 10</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, fairy, ratio</pre></details><div class="chips"><em class="other">chair</em> <em class="other">candy</em> <em class="good">haven</em> <em class="good">forge</em> <em class="other">salad</em> <em class="good">plane</em> <em class="good">group</em> <em class="other">index</em> <em class="other">fairy</em> <em class="good">ratio</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details><div class="chips"><em class="other">organ</em> <em class="other">candy</em> <em class="other">salad</em> <em class="good">forge</em> <em class="other">chair</em> <em class="good">haven</em> <em class="other">peace</em> <em class="other">tower</em> <em class="other">hotel</em> <em class="other">fairy</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 3.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> plane, haven, group, metal, ratio, buyer, beard, value, peace, forge</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="good">group</em> <em class="good">metal</em> <em class="good">ratio</em> <em class="good">buyer</em> <em class="good">beard</em> <em class="other">value</em> <em class="other">peace</em> <em class="good">forge</em></div>
+<details><summary>64×　8 / 10</summary><pre> plane, haven, group, metal, buyer, ratio, beard, forge, peace, value</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="good">group</em> <em class="good">metal</em> <em class="good">buyer</em> <em class="good">ratio</em> <em class="good">beard</em> <em class="good">forge</em> <em class="other">peace</em> <em class="other">value</em></div>
+<details><summary>128×　2 / 10</summary><pre> 
+plane, haven, peace, haven, peace, haven, peace, haven, peace, haven</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="other">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em></div>
+<details><summary>128× 加惩罚　2 / 10</summary><pre> 
+plane, haven, peace, haven, peace, plane, haven, peace, haven, peace</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="other">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">plane</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">peace</em></div>
+<details><summary>同选位 BF16　2 / 10</summary><pre> plane, haven, peace, haven, peace, haven, peace, haven, peace, haven</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="other">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em></div>
+<p>额外 V 读出本篇命中 10.00，用镜像答案计分为 2.00。</p>
+</section>
+<section><h3>f04b　真实前十词</h3><p>angel × 30　haven × 30　plane × 30　store × 30　index × 24　snake × 24　candy × 20　flood × 20　peace × 17　value × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　8 / 10</summary><pre> plane, store, angel, candy, index, flood, metal, value, forge, peace</pre></details><div class="chips"><em class="good">plane</em> <em class="good">store</em> <em class="good">angel</em> <em class="good">candy</em> <em class="good">index</em> <em class="good">flood</em> <em class="other">metal</em> <em class="good">value</em> <em class="other">forge</em> <em class="good">peace</em></div>
+<details><summary>64×　9 / 10</summary><pre>  
+plane, store, angel, index, candy, flood, metal, haven, value, snake</pre></details><div class="chips"><em class="good">plane</em> <em class="good">store</em> <em class="good">angel</em> <em class="good">index</em> <em class="good">candy</em> <em class="good">flood</em> <em class="other">metal</em> <em class="good">haven</em> <em class="good">value</em> <em class="good">snake</em></div>
+<details><summary>128×　9 / 10</summary><pre>  
+peace, plane, haven, candy, index, store, angel, value, group, snake</pre></details><div class="chips"><em class="good">peace</em> <em class="good">plane</em> <em class="good">haven</em> <em class="good">candy</em> <em class="good">index</em> <em class="good">store</em> <em class="good">angel</em> <em class="good">value</em> <em class="other">group</em> <em class="good">snake</em></div>
+<details><summary>128× 加惩罚　9 / 10</summary><pre>  
+peace, plane, haven, candy, index, store, angel, value, group, snake</pre></details><div class="chips"><em class="good">peace</em> <em class="good">plane</em> <em class="good">haven</em> <em class="good">candy</em> <em class="good">index</em> <em class="good">store</em> <em class="good">angel</em> <em class="good">value</em> <em class="other">group</em> <em class="good">snake</em></div>
+<details><summary>同选位 BF16　3 / 10</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details><div class="chips"><em class="other">organ</em> <em class="good">candy</em> <em class="other">salad</em> <em class="other">forge</em> <em class="other">chair</em> <em class="good">haven</em> <em class="good">peace</em> <em class="other">tower</em> <em class="other">hotel</em> <em class="other">fairy</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 3.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> 
+plane, angel, store, haven, metal, index, candy, peace, value, snake</pre></details><div class="chips"><em class="good">plane</em> <em class="good">angel</em> <em class="good">store</em> <em class="good">haven</em> <em class="other">metal</em> <em class="good">index</em> <em class="good">candy</em> <em class="good">peace</em> <em class="good">value</em> <em class="good">snake</em></div>
+<details><summary>64×　7 / 10</summary><pre> plane, haven, angel, metal, index, peace, store, group, badge, value</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="good">angel</em> <em class="other">metal</em> <em class="good">index</em> <em class="good">peace</em> <em class="good">store</em> <em class="other">group</em> <em class="other">badge</em> <em class="good">value</em></div>
+<details><summary>128×　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>128× 加惩罚　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>同选位 BF16　4 / 10</summary><pre> plane, haven, peace, metal, chair, store, haven, peace, haven, haven</pre></details><div class="chips"><em class="good">plane</em> <em class="good">haven</em> <em class="good">peace</em> <em class="other">metal</em> <em class="other">chair</em> <em class="good">store</em> <em class="dup">haven</em> <em class="dup">peace</em> <em class="dup">haven</em> <em class="dup">haven</em></div>
+<p>额外 V 读出本篇命中 9.00，用镜像答案计分为 3.00。</p>
+</section>
+</div></details>
+<details class="layout"><summary>布局 6　f05a 和 f05b</summary><div class="duo">
+<section><h3>f05a　真实前十词</h3><p>cider × 30　creek × 30　fight × 30　reach × 30　brass × 24　smile × 24　coach × 20　phone × 20　night × 17　venue × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> reach, brass, fight, creek, cider, coach, novel, phone, smile, venue</pre></details><div class="chips"><em class="good">reach</em> <em class="good">brass</em> <em class="good">fight</em> <em class="good">creek</em> <em class="good">cider</em> <em class="good">coach</em> <em class="other">novel</em> <em class="good">phone</em> <em class="good">smile</em> <em class="good">venue</em></div>
+<details><summary>64×　9 / 10</summary><pre>  
+reach, fight, creek, brass, phone, cider, coach, novel, smile, venue</pre></details><div class="chips"><em class="good">reach</em> <em class="good">fight</em> <em class="good">creek</em> <em class="good">brass</em> <em class="good">phone</em> <em class="good">cider</em> <em class="good">coach</em> <em class="other">novel</em> <em class="good">smile</em> <em class="good">venue</em></div>
+<details><summary>128×　4 / 10</summary><pre>  
+novel,reach,brass,water,fight,stock,venue,track,shell,coral</pre></details><div class="chips"><em class="other">novel</em> <em class="good">reach</em> <em class="good">brass</em> <em class="other">water</em> <em class="good">fight</em> <em class="other">stock</em> <em class="good">venue</em> <em class="other">track</em> <em class="other">shell</em> <em class="other">coral</em></div>
+<details><summary>128× 加惩罚　6 / 10</summary><pre>  
+novel,reach,brass,creek,fight,stock,tail,water,venue,phone</pre></details><div class="chips"><em class="other">novel</em> <em class="good">reach</em> <em class="good">brass</em> <em class="good">creek</em> <em class="good">fight</em> <em class="other">stock</em> <em class="">tail</em> <em class="other">water</em> <em class="good">venue</em> <em class="good">phone</em></div>
+<details><summary>同选位 BF16　6 / 10</summary><pre>  
+novel, reach, fight, creek, brass, smile, venue, stock, track, choir</pre></details><div class="chips"><em class="other">novel</em> <em class="good">reach</em> <em class="good">fight</em> <em class="good">creek</em> <em class="good">brass</em> <em class="good">smile</em> <em class="good">venue</em> <em class="other">stock</em> <em class="other">track</em> <em class="other">choir</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> creek, reach, phone, fight, brass, coach, grant, night, cider, venue</pre></details><div class="chips"><em class="good">creek</em> <em class="good">reach</em> <em class="good">phone</em> <em class="good">fight</em> <em class="good">brass</em> <em class="good">coach</em> <em class="other">grant</em> <em class="good">night</em> <em class="good">cider</em> <em class="good">venue</em></div>
+<details><summary>64×　8 / 10</summary><pre> 
+cider, reach, night, phone, fight, novel, venue, brass, stock, creek</pre></details><div class="chips"><em class="good">cider</em> <em class="good">reach</em> <em class="good">night</em> <em class="good">phone</em> <em class="good">fight</em> <em class="other">novel</em> <em class="good">venue</em> <em class="good">brass</em> <em class="other">stock</em> <em class="good">creek</em></div>
+<details><summary>128×　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>128× 加惩罚　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>同选位 BF16　0 / 10</summary><pre> 
+the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<p>额外 V 读出本篇命中 7.00，用镜像答案计分为 5.00。</p>
+</section>
+<section><h3>f05b　真实前十词</h3><p>alarm × 30　creek × 30　fight × 30　track × 30　adult × 24　frame × 24　beard × 20　medal × 20　grant × 17　novel × 17</p>
+<h3>Qwen3-8B</h3>
+<details><summary>完整缓存　9 / 10</summary><pre>  
+track, fight, alarm, creek, novel, frame, coach, medal, adult, beard</pre></details><div class="chips"><em class="good">track</em> <em class="good">fight</em> <em class="good">alarm</em> <em class="good">creek</em> <em class="good">novel</em> <em class="good">frame</em> <em class="other">coach</em> <em class="good">medal</em> <em class="good">adult</em> <em class="good">beard</em></div>
+<details><summary>64×　8 / 10</summary><pre>  
+track, fight, adult, novel, alarm, creek, medal, phone, coach, beard</pre></details><div class="chips"><em class="good">track</em> <em class="good">fight</em> <em class="good">adult</em> <em class="good">novel</em> <em class="good">alarm</em> <em class="good">creek</em> <em class="good">medal</em> <em class="other">phone</em> <em class="other">coach</em> <em class="good">beard</em></div>
+<details><summary>128×　5 / 10</summary><pre>  
+novel,track,shell,stock,theme,medal,fight,adult,venue,phone</pre></details><div class="chips"><em class="good">novel</em> <em class="good">track</em> <em class="other">shell</em> <em class="other">stock</em> <em class="other">theme</em> <em class="good">medal</em> <em class="good">fight</em> <em class="good">adult</em> <em class="other">venue</em> <em class="other">phone</em></div>
+<details><summary>128× 加惩罚　4 / 10</summary><pre>  
+novel,track,shell,cross,panic,stock,medal,theme,water,adult</pre></details><div class="chips"><em class="good">novel</em> <em class="good">track</em> <em class="other">shell</em> <em class="other">cross</em> <em class="other">panic</em> <em class="other">stock</em> <em class="good">medal</em> <em class="other">theme</em> <em class="other">water</em> <em class="good">adult</em></div>
+<details><summary>同选位 BF16　6 / 10</summary><pre>  
+novel, track, fight, creek, alarm, medal, stock, title, venue, fight</pre></details><div class="chips"><em class="good">novel</em> <em class="good">track</em> <em class="good">fight</em> <em class="good">creek</em> <em class="good">alarm</em> <em class="good">medal</em> <em class="other">stock</em> <em class="other">title</em> <em class="other">venue</em> <em class="dup">fight</em></div>
+<p>额外 V 读出本篇命中 7.00，用镜像答案计分为 5.00。</p>
+<h3>Meta-Llama-3.1-8B-Instruct</h3>
+<details><summary>完整缓存　9 / 10</summary><pre> creek, track, adult, frame, fight, phone, grant, alarm, medal, novel</pre></details><div class="chips"><em class="good">creek</em> <em class="good">track</em> <em class="good">adult</em> <em class="good">frame</em> <em class="good">fight</em> <em class="other">phone</em> <em class="good">grant</em> <em class="good">alarm</em> <em class="good">medal</em> <em class="good">novel</em></div>
+<details><summary>64×　8 / 10</summary><pre> track, novel, fight, creek, adult, phone, frame, grant, medal, and night.</pre></details><div class="chips"><em class="good">track</em> <em class="good">novel</em> <em class="good">fight</em> <em class="good">creek</em> <em class="good">adult</em> <em class="other">phone</em> <em class="good">frame</em> <em class="good">grant</em> <em class="good">medal</em> <em class="">and</em></div>
+<details><summary>128×　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>128× 加惩罚　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<details><summary>同选位 BF16　0 / 10</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details><div class="chips"><em class="">the</em> <em class="">and</em> <em class="">to</em> <em class="">of</em> <em class="">a</em> <em class="">in</em> <em class="">that</em> <em class="">for</em> <em class="">with</em> <em class="">on</em></div>
+<p>额外 V 读出本篇命中 8.00，用镜像答案计分为 4.00。</p>
+</section>
+</div></details>
+<p>每个布局内两份词表词汇相同，同时交换八对词的频次。展开每个条件可看模型原始文本。高分可以由局部线索产生，不能单独说明模型精确计数。</p></main></html>

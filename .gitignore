@@ -4,6 +4,9 @@
 __pycache__/
 *.pyc
 data/
+!/data/
+/data/*
+!/data/replay_questions.json
 results/
 logs/
 third_party/

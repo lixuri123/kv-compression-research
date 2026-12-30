@@ -1,0 +1,2806 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同一份 KV 缓存，注意力干预能找回哪些词</title><style>
+*{box-sizing:border-box}body{font:16px/1.6 system-ui,sans-serif;color:#1b3345;background:#f4f6f7;margin:0}
+main{max-width:1180px;margin:30px auto;padding:0 20px 60px}
+h1{font-size:clamp(23px,4vw,32px);line-height:1.3}h2{font-size:18px;margin:7px 0}
+p,small{color:#4c6471}nav{display:flex;flex-wrap:wrap;gap:8px}
+button{background:white;border:1px solid #c3d3dc;border-radius:8px;padding:10px 14px;color:#1b3345;cursor:pointer}
+button[aria-pressed=true]{background:#114461;color:white}td,th{padding:8px 9px;border-bottom:1px solid #e5e9eb;text-align:right}
+td:first-child,th:first-child{text-align:left;min-width:145px}table{width:100%;border-collapse:collapse;font-size:14px}
+article,details{background:white;border-radius:10px;border:1px solid #dde5e7;padding:14px;margin:10px 0}
+article{overflow:auto}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bar{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.bar span{width:102px;background:#edf2f2;border-radius:6px;overflow:hidden}.bar b{display:block;background:#258071;height:10px}
+td:nth-child(3) .bar b{background:#936641}summary{cursor:pointer;overflow-wrap:anywhere}details details{border:0;padding:0}
+pre{font:14px/1.6 ui-monospace,monospace;background:#f3f6f7;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px}
+tr.main{background:#e4f1f0}.different{color:#9d4424}.note{padding:12px;border-left:4px solid #218475;background:#eaf4f3}
+[hidden]{display:none!important}@media(max-width:950px){.grid{grid-template-columns:1fr;gap:0}main{padding:0 10px 36px}}
+</style><main>
+<small>128× 历史存储压缩　/　两款 8B 模型　/　2026-12-29</small><h1>同一份 KV 缓存，注意力干预能找回哪些词？</h1>
+<p>命中按前十个英文词中出现过的不同目标个数计算。重复计第二次及之后的同词，均为每篇平均值。粗体行标出预先确定的主要比较。</p>
+<nav>
+<button type="button" aria-pressed="true" onclick="show(0)">词典引导</button>
+<button type="button" aria-pressed="false" onclick="show(1)">无词典 · 合成词表</button>
+<button type="button" aria-pressed="false" onclick="show(2)">无词典 · 原始 CWE</button>
+</nav>
+<section id="panel0"><p class="note">合成词表，共六组镜像。词典引导额外使用已知词汇，真实行条件使用答案和原位置，仅作诊断。</p>
+<div class="grid">
+<article><h2>Qwen3-8B</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:50.000%"></b></span>5.00</div></td><td><div class="bar"><span><b style="width:0.833%"></b></span>0.08</div></td></tr>
+<tr class="main"><td><strong>按预测词 ×4</strong></td><td><div class="bar"><span><b style="width:63.333%"></b></span>6.33</div></td><td><div class="bar"><span><b style="width:24.167%"></b></span>2.42</div></td></tr>
+<tr class="main"><td><strong>打乱预测行 ×4</strong></td><td><div class="bar"><span><b style="width:45.833%"></b></span>4.58</div></td><td><div class="bar"><span><b style="width:5.000%"></b></span>0.50</div></td></tr>
+<tr class=""><td>按预测词 ×4，固定总量</td><td><div class="bar"><span><b style="width:72.500%"></b></span>7.25</div></td><td><div class="bar"><span><b style="width:14.167%"></b></span>1.42</div></td></tr>
+<tr class=""><td>打乱预测行 ×4，固定总量</td><td><div class="bar"><span><b style="width:46.667%"></b></span>4.67</div></td><td><div class="bar"><span><b style="width:3.333%"></b></span>0.33</div></td></tr>
+<tr class=""><td>真实行 ×4</td><td><div class="bar"><span><b style="width:82.500%"></b></span>8.25</div></td><td><div class="bar"><span><b style="width:17.500%"></b></span>1.75</div></td></tr>
+<tr class=""><td>真实行的随机对照</td><td><div class="bar"><span><b style="width:50.000%"></b></span>5.00</div></td><td><div class="bar"><span><b style="width:3.333%"></b></span>0.33</div></td></tr>
+<tr class=""><td>真实行 ×4，固定总量</td><td><div class="bar"><span><b style="width:84.167%"></b></span>8.42</div></td><td><div class="bar"><span><b style="width:14.167%"></b></span>1.42</div></td></tr>
+<tr class=""><td>真实行的随机对照，固定总量</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:4.167%"></b></span>0.42</div></td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:1.667%"></b></span>0.17</div></td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:5.833%"></b></span>0.58</div></td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:56.667%"></b></span>5.67</div></td><td><div class="bar"><span><b style="width:10.000%"></b></span>1.00</div></td></tr>
+<tr class=""><td>全部预测词行 ×4</td><td><div class="bar"><span><b style="width:55.833%"></b></span>5.58</div></td><td><div class="bar"><span><b style="width:4.167%"></b></span>0.42</div></td></tr>
+<tr class=""><td>按预测词 ×2</td><td><div class="bar"><span><b style="width:70.833%"></b></span>7.08</div></td><td><div class="bar"><span><b style="width:10.000%"></b></span>1.00</div></td></tr>
+<tr class=""><td>重复惩罚 1.1</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:0.000%"></b></span>0.00</div></td></tr>
+</table></article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:13.333%"></b></span>1.33</div></td><td><div class="bar"><span><b style="width:38.333%"></b></span>3.83</div></td></tr>
+<tr class="main"><td><strong>按预测词 ×4</strong></td><td><div class="bar"><span><b style="width:26.667%"></b></span>2.67</div></td><td><div class="bar"><span><b style="width:72.500%"></b></span>7.25</div></td></tr>
+<tr class="main"><td><strong>打乱预测行 ×4</strong></td><td><div class="bar"><span><b style="width:16.667%"></b></span>1.67</div></td><td><div class="bar"><span><b style="width:53.333%"></b></span>5.33</div></td></tr>
+<tr class=""><td>按预测词 ×4，固定总量</td><td><div class="bar"><span><b style="width:20.000%"></b></span>2.00</div></td><td><div class="bar"><span><b style="width:79.167%"></b></span>7.92</div></td></tr>
+<tr class=""><td>打乱预测行 ×4，固定总量</td><td><div class="bar"><span><b style="width:11.667%"></b></span>1.17</div></td><td><div class="bar"><span><b style="width:27.500%"></b></span>2.75</div></td></tr>
+<tr class=""><td>真实行 ×4</td><td><div class="bar"><span><b style="width:22.500%"></b></span>2.25</div></td><td><div class="bar"><span><b style="width:77.500%"></b></span>7.75</div></td></tr>
+<tr class=""><td>真实行的随机对照</td><td><div class="bar"><span><b style="width:16.667%"></b></span>1.67</div></td><td><div class="bar"><span><b style="width:55.833%"></b></span>5.58</div></td></tr>
+<tr class=""><td>真实行 ×4，固定总量</td><td><div class="bar"><span><b style="width:23.333%"></b></span>2.33</div></td><td><div class="bar"><span><b style="width:67.500%"></b></span>6.75</div></td></tr>
+<tr class=""><td>真实行的随机对照，固定总量</td><td><div class="bar"><span><b style="width:12.500%"></b></span>1.25</div></td><td><div class="bar"><span><b style="width:38.333%"></b></span>3.83</div></td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:18.333%"></b></span>1.83</div></td><td><div class="bar"><span><b style="width:55.000%"></b></span>5.50</div></td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:23.333%"></b></span>2.33</div></td><td><div class="bar"><span><b style="width:54.167%"></b></span>5.42</div></td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:28.333%"></b></span>2.83</div></td><td><div class="bar"><span><b style="width:53.333%"></b></span>5.33</div></td></tr>
+<tr class=""><td>全部预测词行 ×4</td><td><div class="bar"><span><b style="width:20.000%"></b></span>2.00</div></td><td><div class="bar"><span><b style="width:60.000%"></b></span>6.00</div></td></tr>
+<tr class=""><td>按预测词 ×2</td><td><div class="bar"><span><b style="width:30.000%"></b></span>3.00</div></td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td></tr>
+<tr class=""><td>重复惩罚 1.1</td><td><div class="bar"><span><b style="width:21.667%"></b></span>2.17</div></td><td><div class="bar"><span><b style="width:5.833%"></b></span>0.58</div></td></tr>
+</table></article>
+</div><h2>逐篇查看原始回答</h2><p>先展开题目，再展开条件。显示全部已生成内容，部分输出超过十词。</p>
+<details><summary>f00a　atlas, blade, draft, eagle, flood, organ, ruler, score, spoon, tooth</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　tooth, eagle, atlas, flood, organ, blade, draft, spoon, score, bride</p>
+<details><summary>未干预　4/10　重复 1</summary><pre>  
+force,organ,spoon,atlas,range,world,blade,theme,grape,world</pre></details>
+<details><summary>按预测词 ×4　9/10　重复 1</summary><pre>  
+organ, draft, score, blade, flood, spoon, eagle, tooth, atlas, score</pre></details>
+<details><summary>打乱预测行 ×4　4/10　重复 0</summary><pre>  
+force, organ, draft, range, choir, sugar, olive, theme, score, atlas</pre></details>
+<details><summary>按预测词 ×4，固定总量　9/10　重复 1</summary><pre>  
+organ, draft, blade, score, flood, spoon, eagle, tooth, atlas, score</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　4/10　重复 0</summary><pre>  
+force, organ, draft, range, choir, sugar, olive, theme, score, atlas</pre></details>
+<details><summary>真实行 ×4　10/10　重复 0</summary><pre>  
+organ, draft, score, blade, flood, spoon, eagle, ruler, atlas, tooth</pre></details>
+<details><summary>真实行的随机对照　4/10　重复 0</summary><pre>  
+force,organ,ruler,range,grape,theme,atlas,blade,world,smile</pre></details>
+<details><summary>真实行 ×4，固定总量　10/10　重复 0</summary><pre>  
+organ, draft, spoon, flood, blade, score, eagle, ruler, atlas, tooth</pre></details>
+<details><summary>真实行的随机对照，固定总量　4/10　重复 0</summary><pre>  
+force,organ,ruler,range,grape,theme,atlas,blade,world,smoke</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 1</summary><pre>  
+force,organ,spoon,atlas,world,range,blade,theme,grape,world</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> organ, draft, blade, score, olive, chair, flood, title, sugar, world</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> organ, blade, score, flood, title, olive, chair, sense, ruler, draft.</pre></details>
+<details><summary>全部预测词行 ×4　4/10　重复 0</summary><pre>  
+force, organ, sugar, olive, score, draft, blade, chair, world, title</pre></details>
+<details><summary>按预测词 ×2　8/10　重复 0</summary><pre>  
+organ, draft, flood, blade, score, eagle, spoon, atlas, world, sense</pre></details>
+<details><summary>重复惩罚 1.1　4/10　重复 0</summary><pre>  
+force,organ,ruler,range,choir,sugar,blade,pilot,atlas,world</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　eagle, organ, tooth, flood, blade, atlas, score, spoon, draft, bride</p>
+<details><summary>未干预　1/10　重复 7</summary><pre> organ, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>按预测词 ×4　7/10　重复 3</summary><pre> organ, draft, score, flood, tooth, spoon, eagle, flood, score, flood</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 5</summary><pre> organ, title, force, sense, tooth, title, organ, title, force, sense</pre></details>
+<details><summary>按预测词 ×4，固定总量　1/10　重复 9</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, draft, draft, draft, draft, draft, draft, draft, draft, draft, draft,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　2/10　重复 5</summary><pre> organ, title, force, sense, tooth, title, force, sense, tooth, title</pre></details>
+<details><summary>真实行 ×4　1/10　重复 9</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, draft, draft, draft, draft, draft, draft, draft, draft, draft, draft,</pre></details>
+<details><summary>真实行的随机对照　1/10　重复 8</summary><pre> organ, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>真实行 ×4，固定总量　1/10　重复 9</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ,</pre></details>
+<details><summary>真实行的随机对照，固定总量　1/10　重复 8</summary><pre> organ, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>所有普通行 ×2　1/10　重复 7</summary><pre> organ, force, title, title, organ, force, organ, force, title, organ</pre></details>
+<details><summary>所有普通行 ×4　1/10　重复 7</summary><pre> organ, force, title, organ, force, title, organ, force, title, organ</pre></details>
+<details><summary>所有普通行 ×8　1/10　重复 7</summary><pre> organ, force, title, organ, force, title, organ, force, title, organ</pre></details>
+<details><summary>全部预测词行 ×4　1/10　重复 7</summary><pre> organ, force, title, organ, force, title, organ, force, title, organ</pre></details>
+<details><summary>按预测词 ×2　6/10　重复 0</summary><pre> organ, draft, force, flood, score, title, tooth, spoon, sense, and flood.</pre></details>
+<details><summary>重复惩罚 1.1　3/10　重复 0</summary><pre> organ, force, title, sense, range, cargo, draft, delay, flood, and music.</pre></details>
+</article>
+</div></details>
+<details><summary>f00b　bride, clock, dough, draft, dress, music, olive, organ, shirt, theme</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　dress, bride, clock, organ, music, tooth, theme, draft, blade, olive</p>
+<details><summary>未干预　2/10　重复 0</summary><pre>  
+force,organ,smoke,ruler,world,chair,spoon,theme,atlas,video</pre></details>
+<details><summary>按预测词 ×4　5/10　重复 4</summary><pre>  
+organ, draft, music, theme, dress, blade, dress, music, theme, dress</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 0</summary><pre>  
+force,smoke,ruler,reach,organ,choir,world,theme,spoon,atlas</pre></details>
+<details><summary>按预测词 ×4，固定总量　5/10　重复 4</summary><pre>  
+organ, draft, music, theme, dress, blade, dress, music, theme, music</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　2/10　重复 0</summary><pre>  
+force,smoke,ruler,reach,organ,choir,world,theme,spoon,atlas</pre></details>
+<details><summary>真实行 ×4　9/10　重复 1</summary><pre>  
+organ, dress, music, theme, draft, shirt, bride, clock, olive, dress</pre></details>
+<details><summary>真实行的随机对照　2/10　重复 0</summary><pre>  
+force,smoke,ruler,organ,cargo,choir,world,draft,chair,spoon</pre></details>
+<details><summary>真实行 ×4，固定总量　8/10　重复 2</summary><pre>  
+organ, dress, music, theme, draft, shirt, clock, bride, music, music</pre></details>
+<details><summary>真实行的随机对照，固定总量　2/10　重复 0</summary><pre>  
+force,smoke,ruler,organ,cargo,choir,world,draft,chair,spoon</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+force,smoke,ruler,organ,choir,world,draft,theme,grape,chair</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre>  
+ruler, organ, dress, music, theme, sugar, blade, chair, world, title</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 2</summary><pre>  
+ruler, draft, music, dress, organ, chair, sugar, theme, sugar, music</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 0</summary><pre>  
+force,smoke,ruler,organ,choir,world,draft,theme,grape,atlas</pre></details>
+<details><summary>按预测词 ×2　5/10　重复 2</summary><pre>  
+organ, draft, dress, music, theme, blade, sugar, chair, dress, dress</pre></details>
+<details><summary>重复惩罚 1.1　3/10　重复 0</summary><pre>  
+force,organ,smoke,ruler,world,cargo,choir,theme,draft,grape</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　music, organ, dress, clock, shirt, theme, blade, bride, dough, spoon</p>
+<details><summary>未干预　2/10　重复 5</summary><pre> organ, music, title, force, sense, title, force, sense, music, title</pre></details>
+<details><summary>按预测词 ×4　3/10　重复 7</summary><pre> music, organ, theme, music, music, music, music, music, music, music</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 2</summary><pre> music, organ, title, force, sense, queen, sugar, maple, title, music</pre></details>
+<details><summary>按预测词 ×4，固定总量　3/10　重复 7</summary><pre> music, organ, theme, music, music, music, music, music, music, music</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　2/10　重复 5</summary><pre> organ, music, title, force, sense, title, force, sense, force, music</pre></details>
+<details><summary>真实行 ×4　4/10　重复 6</summary><pre> music, organ, dress, theme, music, music, music, music, music, music</pre></details>
+<details><summary>真实行的随机对照　2/10　重复 4</summary><pre> organ, music, title, force, range, sense, sense, sense, sense, sense</pre></details>
+<details><summary>真实行 ×4，固定总量　6/10　重复 3</summary><pre> music, organ, theme, dress, title, bride, clock, clock, clock, clock</pre></details>
+<details><summary>真实行的随机对照，固定总量　2/10　重复 4</summary><pre> organ, music, title, force, range, sense, sense, sense, sense, sense</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 4</summary><pre> organ, music, title, force, range, sense, title, organ, music, title</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 3</summary><pre> organ, music, title, force, range, sense, title, dress, music, force</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 4</summary><pre> music, organ, dress, title, force, range, organ, music, title, dress</pre></details>
+<details><summary>全部预测词行 ×4　1/10　重复 4</summary><pre> force, smoke, organ, cargo, range, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>按预测词 ×2　4/10　重复 2</summary><pre> music, organ, dress, title, theme, sense, force, range, organ, music</pre></details>
+<details><summary>重复惩罚 1.1　3/10　重复 0</summary><pre> organ, music, title, force, sense, range, draft, delay, cargo, and theme.</pre></details>
+</article>
+</div></details>
+<details><summary>f01a　dance, earth, elbow, glass, grass, maker, march, motor, storm, sugar</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　earth, storm, elbow, march, whale, maker, grass, dance, sugar, motor</p>
+<details><summary>未干预　3/10　重复 0</summary><pre>  
+honey,grass,earth,leash,maker,unity,whale,robot,style,heart</pre></details>
+<details><summary>按预测词 ×4　8/10　重复 1</summary><pre> earth, grass, maker, dance, motor, sugar, march, storm, whale, maker</pre></details>
+<details><summary>打乱预测行 ×4　4/10　重复 3</summary><pre>  
+honey, maker, grass, dance, earth, robot, tiger, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×4，固定总量　7/10　重复 2</summary><pre> earth, grass, maker, dance, motor, sugar, whale, storm, maker, maker</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　4/10　重复 3</summary><pre>  
+honey, maker, grass, dance, earth, robot, tiger, maker, maker, maker</pre></details>
+<details><summary>真实行 ×4　8/10　重复 2</summary><pre> earth, grass, maker, dance, motor, sugar, march, elbow, maker, maker</pre></details>
+<details><summary>真实行的随机对照　6/10　重复 2</summary><pre> earth, grass, maker, dance, sugar, motor, tiger, unity, maker, maker</pre></details>
+<details><summary>真实行 ×4，固定总量　7/10　重复 3</summary><pre> earth, grass, maker, dance, motor, sugar, march, maker, grass, maker</pre></details>
+<details><summary>真实行的随机对照，固定总量　6/10　重复 2</summary><pre> earth, grass, maker, dance, sugar, motor, tiger, whale, maker, maker</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+honey,unity,heart,faith,tiger,straw,leash,maker,earth,grass</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 3</summary><pre> grass, maker, dance, earth, motor, tiger, unity, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 4</summary><pre> grass, maker, motor, dance, earth, unity, maker, maker, maker, maker.</pre></details>
+<details><summary>全部预测词行 ×4　6/10　重复 2</summary><pre> grass, maker, dance, earth, motor, sugar, unity, tiger, maker, maker</pre></details>
+<details><summary>按预测词 ×2　6/10　重复 3</summary><pre> earth, grass, maker, dance, motor, sugar, whale, maker, maker, maker</pre></details>
+<details><summary>重复惩罚 1.1　4/10　重复 0</summary><pre>  
+honey,grass,maker,earth,dance,tiger,leash,unity,whale,robot</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　earth, maker, grass, storm, elbow, sugar, glass, unity, dance, motor</p>
+<details><summary>未干预　3/10　重复 6</summary><pre> maker, grass, earth, unity, unity, maker, maker, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×4　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>打乱预测行 ×4　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×4，固定总量　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　4/10　重复 1</summary><pre> maker, unity, heart, faith, dance, sound, giant, grass, earth, unity</pre></details>
+<details><summary>真实行 ×4　3/10　重复 7</summary><pre> maker, grass, earth, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>真实行的随机对照　1/10　重复 9</summary><pre> maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>真实行 ×4，固定总量　4/10　重复 6</summary><pre> maker, grass, earth, dance, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>真实行的随机对照，固定总量　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 6</summary><pre> maker, grass, earth, unity, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 7</summary><pre> maker, grass, earth, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×8　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 7</summary><pre> maker, grass, earth, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×2　4/10　重复 5</summary><pre> maker, grass, unity, earth, dance, maker, maker, maker, maker, maker</pre></details>
+<details><summary>重复惩罚 1.1　5/10　重复 0</summary><pre> maker, grass, earth, unity, dance, faith, heart, sound, motor, video</pre></details>
+</article>
+</div></details>
+<details><summary>f01b　chest, flood, grass, maker, robot, straw, table, tiger, unity, whale</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　tiger, storm, whale, straw, table, maker, flood, grass, march, elbow</p>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>按预测词 ×4　4/10　重复 6</summary><pre> maker, tiger, grass, straw, maker, tiger, grass, straw, maker, tiger</pre></details>
+<details><summary>打乱预测行 ×4　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>按预测词 ×4，固定总量　5/10　重复 5</summary><pre> maker, tiger, grass, straw, flood, maker, tiger, grass, straw, flood</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>真实行 ×4　5/10　重复 5</summary><pre> maker, tiger, grass, straw, robot, maker, tiger, grass, straw, robot</pre></details>
+<details><summary>真实行的随机对照　4/10　重复 0</summary><pre> grass, motor, tiger, maker, straw, dance, heart, level, state, chair</pre></details>
+<details><summary>真实行 ×4，固定总量　7/10　重复 3</summary><pre> maker, tiger, grass, straw, robot, flood, unity, grass, tiger, maker</pre></details>
+<details><summary>真实行的随机对照，固定总量　5/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, grass, dance</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 0</summary><pre>  
+honey,unity,heart,faith,tiger,straw,leash,maker,grass,video</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 3</summary><pre> grass, tiger, maker, straw, dance, state, robot, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 5</summary><pre> grass, tiger, maker, straw, robot, maker, maker, maker, maker, maker.</pre></details>
+<details><summary>全部预测词行 ×4　5/10　重复 2</summary><pre> grass, tiger, maker, straw, dance, heart, state, robot, maker, maker</pre></details>
+<details><summary>按预测词 ×2　5/10　重复 5</summary><pre> maker, tiger, grass, straw, flood, grass, tiger, grass, tiger, grass</pre></details>
+<details><summary>重复惩罚 1.1　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　grass, straw, maker, tiger, robot, table, flood, unity, storm, sugar</p>
+<details><summary>未干预　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×4　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>打乱预测行 ×4　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>真实行的随机对照　1/10　重复 7</summary><pre> unity, faith, heart, unity, faith, heart, unity, faith, heart, unity</pre></details>
+<details><summary>真实行 ×4，固定总量　2/10　重复 8</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>真实行的随机对照，固定总量　0/10　重复 0</summary><pre> the, and, of, to, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 8</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 8</summary><pre> 
+maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>按预测词 ×2　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>重复惩罚 1.1　5/10　重复 0</summary><pre> unity, maker, grass, table, robot, video, music, dance, faith, and heart.</pre></details>
+</article>
+</div></details>
+<details><summary>f02a　angel, eagle, fruit, grape, guard, laser, realm, smile, trend, wheat</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　guard, smile, fruit, angel, laser, grape, trend, speed, wheat, noise</p>
+<details><summary>未干预　6/10　重复 0</summary><pre>  
+board, fruit, trend, river, grape, angel, noise, guard, laser, cloth</pre></details>
+<details><summary>按预测词 ×4　6/10　重复 2</summary><pre> trend, fruit, grape, laser, noise, guard, angel, speed, trend, trend</pre></details>
+<details><summary>打乱预测行 ×4　6/10　重复 0</summary><pre>  
+board, fruit, trend, laser, angel, grape, realm, noise, cloth, speed</pre></details>
+<details><summary>按预测词 ×4，固定总量　7/10　重复 1</summary><pre> fruit, trend, guard, laser, grape, noise, angel, speed, smile, laser</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　7/10　重复 0</summary><pre>  
+board, fruit, trend, laser, angel, grape, realm, noise, smile, cloth</pre></details>
+<details><summary>真实行 ×4　8/10　重复 2</summary><pre> trend, fruit, grape, realm, guard, laser, angel, smile, trend, trend</pre></details>
+<details><summary>真实行的随机对照　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, cloth, realm, noise, laser, smile</pre></details>
+<details><summary>真实行 ×4，固定总量　8/10　重复 1</summary><pre>  
+board, fruit, trend, grape, angel, laser, realm, guard, smile, laser</pre></details>
+<details><summary>真实行的随机对照，固定总量　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, noise, cloth, realm, smile, laser</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, guard, laser, noise, realm, cloth</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 0</summary><pre> fruit, trend, guard, laser, grape, realm, noise, cloth, angel, river.</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> fruit, trend, guard, laser, grape, realm, noise, cloth, angel, and toast.</pre></details>
+<details><summary>全部预测词行 ×4　8/10　重复 0</summary><pre> fruit, trend, guard, angel, grape, noise, laser, realm, cloth, smile</pre></details>
+<details><summary>按预测词 ×2　8/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, noise, laser, guard, smile, realm</pre></details>
+<details><summary>重复惩罚 1.1　6/10　重复 0</summary><pre>  
+board, fruit, trend, river, grape, angel, noise, guard, laser, cloth</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　guard, trend, grape, fruit, smile, eagle, speed, laser, angel, realm</p>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>按预测词 ×4　1/10　重复 9</summary><pre> 
+trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>打乱预测行 ×4　1/10　重复 9</summary><pre> trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>按预测词 ×4，固定总量　1/10　重复 9</summary><pre> 
+trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>真实行 ×4　1/10　重复 9</summary><pre> 
+trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>真实行的随机对照　2/10　重复 8</summary><pre> trend, fruit, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>真实行 ×4，固定总量　1/10　重复 9</summary><pre> trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>真实行的随机对照，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×2　1/10　重复 8</summary><pre> 
+board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>所有普通行 ×4　1/10　重复 8</summary><pre> 
+board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 5</summary><pre> 
+board, trend, comet, fruit, angel, comet, comet, comet, comet, comet</pre></details>
+<details><summary>全部预测词行 ×4　1/10　重复 8</summary><pre> 
+board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>按预测词 ×2　1/10　重复 9</summary><pre> trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>重复惩罚 1.1　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+</article>
+</div></details>
+<details><summary>f02b　alien, board, cloth, comet, fruit, guest, noise, speed, trail, trend</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　guest, noise, fruit, alien, speed, smile, trend, cloth, comet, angel</p>
+<details><summary>未干预　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, angel, noise, cloth, speed, river</pre></details>
+<details><summary>按预测词 ×4　7/10　重复 1</summary><pre> fruit, trend, alien, cloth, speed, smile, noise, guest, angel, alien</pre></details>
+<details><summary>打乱预测行 ×4　8/10　重复 0</summary><pre> fruit, trend, smile, alien, angel, noise, trail, guest, cloth, speed</pre></details>
+<details><summary>按预测词 ×4，固定总量　8/10　重复 0</summary><pre>  
+board, fruit, trend, alien, cloth, speed, guest, noise, smile, angel</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　7/10　重复 0</summary><pre>  
+board, fruit, trend, smile, alien, angel, river, noise, cloth, guest</pre></details>
+<details><summary>真实行 ×4　8/10　重复 2</summary><pre> fruit, trend, alien, board, cloth, speed, noise, guest, alien, trend.</pre></details>
+<details><summary>真实行的随机对照　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, angel, speed, noise, cloth, smile, river</pre></details>
+<details><summary>真实行 ×4，固定总量　9/10　重复 1</summary><pre>  
+board, fruit, trend, alien, cloth, speed, noise, guest, alien, trail</pre></details>
+<details><summary>真实行的随机对照，固定总量　7/10　重复 0</summary><pre>  
+board, fruit, trend, angel, alien, speed, noise, smile, cloth, river</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, cloth, noise, angel, speed, river</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 0</summary><pre> fruit, trend, alien, cloth, speed, angel, noise, smile, board, and laser.</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> fruit, trend, alien, cloth, speed, angel, noise, grape, state, board.</pre></details>
+<details><summary>全部预测词行 ×4　7/10　重复 0</summary><pre> fruit, trend, alien, cloth, smile, noise, angel, speed, board, and laser.</pre></details>
+<details><summary>按预测词 ×2　8/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, cloth, speed, noise, angel, guest</pre></details>
+<details><summary>重复惩罚 1.1　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, angel, noise, cloth, speed, river</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　trend, fruit, alien, speed, cloth, comet, noise, smile, trail, wheat</p>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>按预测词 ×4　4/10　重复 6</summary><pre> trend, fruit, cloth, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet,</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>按预测词 ×4，固定总量　3/10　重复 7</summary><pre> trend, fruit, trend, trend, comet, trend, trend, trend, trend, trend</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>真实行的随机对照　0/10　重复 0</summary><pre> the, to, of, and, a, in, that, is, for, with</pre></details>
+<details><summary>真实行 ×4，固定总量　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>真实行的随机对照，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>全部预测词行 ×4　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>按预测词 ×2　5/10　重复 5</summary><pre> trend, fruit, speed, cloth, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet,</pre></details>
+<details><summary>重复惩罚 1.1　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+</article>
+</div></details>
+<details><summary>f03a　burst, class, knife, label, peach, queen, sleep, speed, virus, watch</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　speed, virus, peach, knife, label, queen, guide, pearl, sleep, strip</p>
+<details><summary>未干预　7/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, sleep, watch, rival, brass, event</pre></details>
+<details><summary>按预测词 ×4　7/10　重复 0</summary><pre> speed, label, knife, peach, virus, guide, sleep, queen, strip, pearl</pre></details>
+<details><summary>打乱预测行 ×4　4/10　重复 0</summary><pre>  
+brass, speed, watch, peach, label, trend, smoke, rival, visit, chest</pre></details>
+<details><summary>按预测词 ×4，固定总量　7/10　重复 0</summary><pre> speed, virus, label, peach, knife, guide, sleep, queen, strip, pearl</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　4/10　重复 0</summary><pre>  
+brass, speed, watch, peach, label, trend, smoke, rival, visit, chest</pre></details>
+<details><summary>真实行 ×4　9/10　重复 1</summary><pre> label, speed, virus, peach, knife, sleep, watch, class, queen, peach</pre></details>
+<details><summary>真实行的随机对照　5/10　重复 0</summary><pre>  
+label, speed, knife, peach, virus, smoke, rival, sight, water, brass</pre></details>
+<details><summary>真实行 ×4，固定总量　10/10　重复 0</summary><pre> label, speed, virus, peach, knife, sleep, watch, class, queen, burst</pre></details>
+<details><summary>真实行的随机对照，固定总量　5/10　重复 0</summary><pre>  
+label, speed, knife, peach, virus, smoke, rival, sight, water, brass</pre></details>
+<details><summary>所有普通行 ×2　6/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, rival, guide, sleep, brass, event</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, rival, guide, brass, stick, event</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 0</summary><pre> speed, knife, rival, guide, peach, label, visit, smoke, doubt, and stick.</pre></details>
+<details><summary>全部预测词行 ×4　6/10　重复 0</summary><pre> speed, virus, knife, peach, label, rival, guide, sleep, brass, and stick.</pre></details>
+<details><summary>按预测词 ×2　7/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, guide, sleep, queen, strip, pearl</pre></details>
+<details><summary>重复惩罚 1.1　7/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, sleep, watch, rival, brass, event</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　virus, label, sleep, watch, speed, peach, knife, burst, queen, strip</p>
+<details><summary>未干预　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>按预测词 ×4　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>打乱预测行 ×4　3/10　重复 4</summary><pre> watch, label, speed, force, stick, board, board, board, board, board, board, board, board, board, board, board, board, board, board, board,</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, watch, label, force</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>真实行的随机对照　3/10　重复 7</summary><pre> watch, label, speed, label, speed, label, watch, label, speed, label</pre></details>
+<details><summary>真实行 ×4，固定总量　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>真实行的随机对照，固定总量　3/10　重复 7</summary><pre> watch, label, speed, label, watch, label, watch, label, watch, label</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 6</summary><pre> 
+label, watch, force, speed, force, force, force, force, force, force</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>按预测词 ×2　3/10　重复 6</summary><pre> watch, label, speed, force, label, watch, force, label, watch, label</pre></details>
+<details><summary>重复惩罚 1.1　3/10　重复 0</summary><pre> watch, label, force, speed, guide, visit, rival, doubt, stick, and force.</pre></details>
+</article>
+</div></details>
+<details><summary>f03b　guide, label, pearl, phone, ranch, shape, sheet, shell, strip, watch</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　phone, shape, sheet, knife, label, ranch, shell, guide, pearl, strip</p>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+label, knife, speed, strip, shell, pear, class, rival, smoke, watch</pre></details>
+<details><summary>按预测词 ×4　8/10　重复 0</summary><pre> label, knife, shell, strip, phone, ranch, pearl, guide, shape, speed</pre></details>
+<details><summary>打乱预测行 ×4　4/10　重复 0</summary><pre>  
+knife, label, speed, shell, strip, class, pear, sight, guide, plane</pre></details>
+<details><summary>按预测词 ×4，固定总量　8/10　重复 0</summary><pre> label, knife, shell, strip, phone, ranch, pearl, guide, shape, speed</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　3/10　重复 0</summary><pre>  
+label, knife, plane, speed, strip, shell, queen, sight, smoke, stick</pre></details>
+<details><summary>真实行 ×4　9/10　重复 1</summary><pre> label, shell, watch, strip, phone, ranch, shape, pearl, guide, strip</pre></details>
+<details><summary>真实行的随机对照　4/10　重复 0</summary><pre>  
+label, knife, speed, shell, watch, class, strip, pear, rival, smoke</pre></details>
+<details><summary>真实行 ×4，固定总量　9/10　重复 1</summary><pre> label, shell, strip, phone, watch, ranch, shape, pearl, guide, strip</pre></details>
+<details><summary>真实行的随机对照，固定总量　4/10　重复 0</summary><pre>  
+label, knife, speed, shell, watch, strip, class, rival, smoke, video</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+label, knife, speed, shell, strip, pear, rival, class, smoke, stick</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre>  
+label, knife, speed, shell, rival, strip, pear, guide, plane, stick</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 0</summary><pre> label, knife, speed, shell, rival, guide, strip, pear, stick, plane.</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 0</summary><pre>  
+label, knife, speed, shell, strip, rival, plane, stick, chest, brass</pre></details>
+<details><summary>按预测词 ×2　7/10　重复 0</summary><pre>  
+label, knife, shell, strip, phone, ranch, pearl, guide, speed, stick</pre></details>
+<details><summary>重复惩罚 1.1　4/10　重复 0</summary><pre>  
+label, knife, speed, strip, shell, pear, class, rival, smoke, watch</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　strip, phone, label, watch, sheet, shape, pearl, shell, knife, ranch</p>
+<details><summary>未干预　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>按预测词 ×4　3/10　重复 7</summary><pre> watch, label, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>打乱预测行 ×4　3/10　重复 5</summary><pre> label, watch, force, speed, shape, label, shape, label, shape, label</pre></details>
+<details><summary>按预测词 ×4，固定总量　3/10　重复 7</summary><pre> watch, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>真实行 ×4　3/10　重复 7</summary><pre> watch, label, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>真实行的随机对照　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>真实行 ×4，固定总量　3/10　重复 7</summary><pre> watch, label, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>真实行的随机对照，固定总量　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 6</summary><pre> label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 6</summary><pre> label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 6</summary><pre> 
+label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+<details><summary>全部预测词行 ×4　2/10　重复 7</summary><pre> label, watch, force, label, force, label, watch, label, watch, label</pre></details>
+<details><summary>按预测词 ×2　3/10　重复 7</summary><pre> watch, label, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>重复惩罚 1.1　5/10　重复 0</summary><pre> watch, label, phone, speed, force, stick, shape, style, guide, and grass</pre></details>
+</article>
+</div></details>
+<details><summary>f04a　beard, buyer, clamp, forge, group, haven, metal, plane, ratio, straw</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　ratio, haven, buyer, beard, peace, group, clamp, forge, flood, metal</p>
+<details><summary>未干预　5/10　重复 0</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, fairy, ratio</pre></details>
+<details><summary>按预测词 ×4　5/10　重复 4</summary><pre> haven, peace, group, ratio, buyer, clamp, peace, haven, haven, haven</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 0</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details>
+<details><summary>按预测词 ×4，固定总量　7/10　重复 2</summary><pre> haven, peace, forge, group, ratio, clamp, buyer, metal, haven, haven</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　2/10　重复 0</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details>
+<details><summary>真实行 ×4　9/10　重复 1</summary><pre> haven, plane, ratio, group, straw, clamp, buyer, forge, metal, haven</pre></details>
+<details><summary>真实行的随机对照　1/10　重复 0</summary><pre> haven, robot, peace, chair, candy, model, index, union, have, value</pre></details>
+<details><summary>真实行 ×4，固定总量　9/10　重复 0</summary><pre> haven, plane, group, ratio, straw, clamp, buyer, forge, metal, candy</pre></details>
+<details><summary>真实行的随机对照，固定总量　4/10　重复 0</summary><pre>  
+candy, haven, plane, forge, salad, index, robot, union, value, group</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 0</summary><pre> haven, chair, candy, plane, salad, group, index, ratio, fairy, cover</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre> haven, candy, chair, peace, plane, group, index, salad, ratio, cover</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 0</summary><pre> haven, candy, chair, peace, index, group, value, fairy, salad, clamp</pre></details>
+<details><summary>全部预测词行 ×4　4/10　重复 0</summary><pre> haven, chair, candy, plane, salad, group, index, ratio, fairy, cover</pre></details>
+<details><summary>按预测词 ×2　7/10　重复 0</summary><pre> haven, peace, group, ratio, clamp, candy, forge, beard, salad, metal</pre></details>
+<details><summary>重复惩罚 1.1　5/10　重复 0</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, fairy, ratio</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　beard, ratio, haven, clamp, buyer, group, straw, plane, forge, metal</p>
+<details><summary>未干预　2/10　重复 7</summary><pre> 
+plane, haven, peace, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>按预测词 ×4　2/10　重复 8</summary><pre> plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>打乱预测行 ×4　2/10　重复 7</summary><pre> haven, peace, plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　2/10　重复 7</summary><pre> 
+peace, haven, plane, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>真实行的随机对照　2/10　重复 7</summary><pre> 
+peace, haven, plane, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>真实行 ×4，固定总量　2/10　重复 8</summary><pre> plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>真实行的随机对照，固定总量　2/10　重复 7</summary><pre> 
+peace, haven, plane, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 7</summary><pre> haven, peace, plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>全部预测词行 ×4　2/10　重复 7</summary><pre> haven, plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>按预测词 ×2　2/10　重复 8</summary><pre> plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>重复惩罚 1.1　2/10　重复 7</summary><pre> 
+plane, haven, peace, haven, peace, plane, haven, peace, haven, peace</pre></details>
+</article>
+</div></details>
+<details><summary>f04b　angel, candy, flood, haven, index, peace, plane, snake, store, value</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　store, angel, haven, index, snake, clamp, candy, metal, peace, value</p>
+<details><summary>未干预　9/10　重复 0</summary><pre>  
+peace, plane, haven, candy, index, store, angel, value, group, snake</pre></details>
+<details><summary>按预测词 ×4　8/10　重复 2</summary><pre> haven, candy, peace, index, store, angel, value, snake, index, index</pre></details>
+<details><summary>打乱预测行 ×4　7/10　重复 0</summary><pre>  
+chair, candy, haven, peace, price, model, angel, index, flood, store</pre></details>
+<details><summary>按预测词 ×4，固定总量　8/10　重复 2</summary><pre> haven, candy, peace, store, index, angel, snake, value, haven, haven</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　7/10　重复 0</summary><pre>  
+chair, candy, haven, peace, price, model, angel, flood, index, store</pre></details>
+<details><summary>真实行 ×4　9/10　重复 1</summary><pre> haven, candy, plane, index, peace, store, angel, flood, value, index</pre></details>
+<details><summary>真实行的随机对照　9/10　重复 0</summary><pre>  
+angel, candy, peace, haven, plane, index, snake, value, store, organ</pre></details>
+<details><summary>真实行 ×4，固定总量　10/10　重复 0</summary><pre> peace, candy, haven, plane, index, store, angel, flood, snake, value</pre></details>
+<details><summary>真实行的随机对照，固定总量　8/10　重复 0</summary><pre>  
+peace, candy, plane, haven, index, snake, angel, store, organ, model</pre></details>
+<details><summary>所有普通行 ×2　9/10　重复 1</summary><pre>  
+angel, candy, peace, haven, plane, index, store, snake, value, index</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 1</summary><pre> haven, candy, plane, index, store, angel, peace, chair, salad, index</pre></details>
+<details><summary>所有普通行 ×8　9/10　重复 1</summary><pre> haven, candy, index, plane, store, peace, angel, snake, value, index</pre></details>
+<details><summary>全部预测词行 ×4　9/10　重复 1</summary><pre> haven, candy, plane, index, peace, store, angel, snake, value, index</pre></details>
+<details><summary>按预测词 ×2　9/10　重复 1</summary><pre> haven, candy, peace, index, store, angel, snake, value, plane, index</pre></details>
+<details><summary>重复惩罚 1.1　9/10　重复 0</summary><pre>  
+peace, plane, haven, candy, index, store, angel, value, group, snake</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　store, angel, haven, snake, clamp, index, plane, peace, candy, flood</p>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×4　2/10　重复 8</summary><pre> plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>打乱预测行 ×4　3/10　重复 7</summary><pre> plane, haven, peace, haven, peace, haven, peace, haven, peace, haven, peace, haven, peace, haven, peace, haven, peace, haven, peace, haven,</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>真实行的随机对照　3/10　重复 5</summary><pre> plane, haven, peace, metal, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense,</pre></details>
+<details><summary>真实行 ×4，固定总量　3/10　重复 7</summary><pre> plane, peace, haven, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>真实行的随机对照，固定总量　4/10　重复 4</summary><pre> plane, metal, haven, peace, angel, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense, sense,</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 7</summary><pre> haven, plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 5</summary><pre> haven, peace, plane, metal, angel, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 3</summary><pre> 
+peace, haven, plane, metal, angel, sense, store, sense, peace, haven</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 7</summary><pre> haven, plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>按预测词 ×2　3/10　重复 7</summary><pre> plane, haven, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>重复惩罚 1.1　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+</article>
+</div></details>
+<details><summary>f05a　brass, cider, coach, creek, fight, night, phone, reach, smile, venue</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　smile, fight, phone, creek, coach, brass, medal, venue, grant, cider</p>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+novel,reach,brass,water,fight,stock,venue,track,shell,coral</pre></details>
+<details><summary>按预测词 ×4　3/10　重复 6</summary><pre>  
+smile, fight, creek, medal, fight, fight, fight, fight, fight, fight</pre></details>
+<details><summary>打乱预测行 ×4　7/10　重复 0</summary><pre>  
+novel, reach, creek, fight, phone, brass, water, smile, venue, stock</pre></details>
+<details><summary>按预测词 ×4，固定总量　9/10　重复 0</summary><pre>  
+smile, fight, creek, brass, reach, medal, phone, venue, coach, cider</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　7/10　重复 1</summary><pre>  
+novel, venue, reach, fight, creek, phone, brass, stock, smile, reach</pre></details>
+<details><summary>真实行 ×4　10/10　重复 0</summary><pre> reach, fight, creek, smile, phone, brass, venue, coach, cider, night</pre></details>
+<details><summary>真实行的随机对照　6/10　重复 2</summary><pre>  
+novel, reach, fight, creek, smile, brass, guide, coach, reach, reach</pre></details>
+<details><summary>真实行 ×4，固定总量　8/10　重复 2</summary><pre>  
+reach, fight, creek, smile, brass, venue, phone, night, reach, reach</pre></details>
+<details><summary>真实行的随机对照，固定总量　6/10　重复 3</summary><pre>  
+novel, reach, fight, creek, brass, smile, coach, reach, reach, reach</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+novel,reach,brass,water,fight,venue,stock,cider,coach,smile</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> reach, fight, cider, novel, venue, cross, track, smile, panic, choir.</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> novel, reach, fight, cider, smile, coach, title, venue, cross, choir.</pre></details>
+<details><summary>全部预测词行 ×4　6/10　重复 0</summary><pre> reach, fight, cider, novel, venue, cross, track, smile, coach, title</pre></details>
+<details><summary>按预测词 ×2　8/10　重复 0</summary><pre>  
+fight, creek, reach, brass, smile, phone, venue, novel, medal, coach</pre></details>
+<details><summary>重复惩罚 1.1　6/10　重复 0</summary><pre>  
+novel,reach,brass,creek,fight,stock,tail,water,venue,phone</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　fight, smile, cider, phone, creek, grant, beard, coach, reach, novel</p>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×4　2/10　重复 8</summary><pre> reach, fight, reach, fight, reach, fight, reach, fight, reach, fight</pre></details>
+<details><summary>打乱预测行 ×4　0/10　重复 0</summary><pre> 
+the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> reach, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>真实行 ×4　2/10　重复 8</summary><pre> reach, fight, reach, fight, reach, fight, reach, fight, reach, fight</pre></details>
+<details><summary>真实行的随机对照　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>真实行 ×4，固定总量　2/10　重复 8</summary><pre> 
+reach, fight, reach, fight, reach, fight, reach, fight, reach, fight</pre></details>
+<details><summary>真实行的随机对照，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×2　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×4　0/10　重复 0</summary><pre> 
+the, and, to, a, of, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 2</summary><pre> 
+phone, novel, venue, reach, fight, cross, title, theme, reach, fight</pre></details>
+<details><summary>全部预测词行 ×4　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×2　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>重复惩罚 1.1　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+</article>
+</div></details>
+<details><summary>f05b　adult, alarm, beard, creek, fight, frame, grant, medal, novel, track</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<p>词典预测　fight, medal, alarm, creek, adult, venue, track, phone, grant, night</p>
+<details><summary>未干预　5/10　重复 0</summary><pre>  
+novel,track,shell,stock,theme,medal,fight,adult,venue,phone</pre></details>
+<details><summary>按预测词 ×4　6/10　重复 2</summary><pre> track, fight, creek, adult, medal, alarm, night, phone, track, track</pre></details>
+<details><summary>打乱预测行 ×4　3/10　重复 3</summary><pre>  
+novel, track, title, shell, fight, cross, stock, title, track, title</pre></details>
+<details><summary>按预测词 ×4，固定总量　7/10　重复 0</summary><pre> track, fight, creek, adult, medal, night, alarm, phone, venue, novel</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　5/10　重复 0</summary><pre>  
+novel, track, shell, title, fight, cross, stock, alarm, creek, coach</pre></details>
+<details><summary>真实行 ×4　5/10　重复 5</summary><pre> novel, track, fight, creek, alarm, novel, track, fight, creek, alarm</pre></details>
+<details><summary>真实行的随机对照　5/10　重复 0</summary><pre>  
+novel, track, fight, creek, shell, alarm, title, reach, theme, stock</pre></details>
+<details><summary>真实行 ×4，固定总量　6/10　重复 4</summary><pre> novel, track, fight, creek, alarm, medal, novel, track, fight, creek.</pre></details>
+<details><summary>真实行的随机对照，固定总量　5/10　重复 0</summary><pre>  
+novel, track, fight, creek, shell, alarm, title, reach, theme, phone</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 0</summary><pre>  
+novel, track, fight, creek, alarm, title, shell, stock, reach, venue</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> novel, track, fight, creek, alarm, title, reach, shell, stock, coach</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> novel, track, fight, creek, alarm, title, reach, grant, medal, smile</pre></details>
+<details><summary>全部预测词行 ×4　6/10　重复 0</summary><pre> novel, track, fight, creek, title, shell, alarm, reach, medal, stock</pre></details>
+<details><summary>按预测词 ×2　7/10　重复 1</summary><pre> track, fight, creek, adult, novel, medal, alarm, phone, venue, fight</pre></details>
+<details><summary>重复惩罚 1.1　4/10　重复 0</summary><pre>  
+novel,track,shell,cross,panic,stock,medal,theme,water,adult</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<p>词典预测　alarm, fight, medal, beard, creek, track, adult, night, venue, frame</p>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×4　2/10　重复 8</summary><pre> track, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight,</pre></details>
+<details><summary>打乱预测行 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>按预测词 ×4，固定总量　2/10　重复 8</summary><pre> track, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight,</pre></details>
+<details><summary>打乱预测行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>真实行 ×4　3/10　重复 7</summary><pre> track, novel, fight, novel, fight, track, novel, fight, track, novel</pre></details>
+<details><summary>真实行的随机对照　3/10　重复 4</summary><pre> track, novel, fight, night, cross, venue, novel, fight, track, novel</pre></details>
+<details><summary>真实行 ×4，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>真实行的随机对照，固定总量　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> track, novel, fight, night, phone, faith, title, venue, adult, frame</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> 
+frame, track, novel, adult, phone, night, alarm, delay, faith, fight</pre></details>
+<details><summary>全部预测词行 ×4　3/10　重复 4</summary><pre> track, novel, fight, panic, venue, title, fight, track, novel, venue</pre></details>
+<details><summary>按预测词 ×2　2/10　重复 7</summary><pre> track, fight, night, night, track, fight, track, fight, track, fight</pre></details>
+<details><summary>重复惩罚 1.1　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+</article>
+</div></details>
+</section>
+<section id="panel1" hidden><p class="note">同一批合成数据。只依据 V 向量之间的相似性选行，用等量随机和全部普通行作比较。</p>
+<div class="grid">
+<article><h2>Qwen3-8B</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:50.000%"></b></span>5.00</div></td><td><div class="bar"><span><b style="width:0.833%"></b></span>0.08</div></td></tr>
+<tr class="main"><td><strong>近邻差 ×4</strong></td><td><div class="bar"><span><b style="width:47.500%"></b></span>4.75</div></td><td><div class="bar"><span><b style="width:3.333%"></b></span>0.33</div></td></tr>
+<tr class=""><td>最近邻 ×4</td><td><div class="bar"><span><b style="width:54.167%"></b></span>5.42</div></td><td><div class="bar"><span><b style="width:12.500%"></b></span>1.25</div></td></tr>
+<tr class="main"><td><strong>随机等量 ×4</strong></td><td><div class="bar"><span><b style="width:51.667%"></b></span>5.17</div></td><td><div class="bar"><span><b style="width:0.833%"></b></span>0.08</div></td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:5.833%"></b></span>0.58</div></td></tr>
+<tr class=""><td>近邻差 ×2</td><td><div class="bar"><span><b style="width:46.667%"></b></span>4.67</div></td><td><div class="bar"><span><b style="width:0.000%"></b></span>0.00</div></td></tr>
+<tr class=""><td>最近邻 ×2</td><td><div class="bar"><span><b style="width:49.167%"></b></span>4.92</div></td><td><div class="bar"><span><b style="width:8.333%"></b></span>0.83</div></td></tr>
+<tr class=""><td>随机等量 ×2</td><td><div class="bar"><span><b style="width:48.333%"></b></span>4.83</div></td><td><div class="bar"><span><b style="width:2.500%"></b></span>0.25</div></td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:52.500%"></b></span>5.25</div></td><td><div class="bar"><span><b style="width:1.667%"></b></span>0.17</div></td></tr>
+<tr class=""><td>近邻差 ×8</td><td><div class="bar"><span><b style="width:45.000%"></b></span>4.50</div></td><td><div class="bar"><span><b style="width:6.667%"></b></span>0.67</div></td></tr>
+<tr class=""><td>最近邻 ×8</td><td><div class="bar"><span><b style="width:53.333%"></b></span>5.33</div></td><td><div class="bar"><span><b style="width:13.333%"></b></span>1.33</div></td></tr>
+<tr class=""><td>随机等量 ×8</td><td><div class="bar"><span><b style="width:47.500%"></b></span>4.75</div></td><td><div class="bar"><span><b style="width:10.833%"></b></span>1.08</div></td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:56.667%"></b></span>5.67</div></td><td><div class="bar"><span><b style="width:10.000%"></b></span>1.00</div></td></tr>
+</table></article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:13.333%"></b></span>1.33</div></td><td><div class="bar"><span><b style="width:38.333%"></b></span>3.83</div></td></tr>
+<tr class="main"><td><strong>近邻差 ×4</strong></td><td><div class="bar"><span><b style="width:14.167%"></b></span>1.42</div></td><td><div class="bar"><span><b style="width:37.500%"></b></span>3.75</div></td></tr>
+<tr class=""><td>最近邻 ×4</td><td><div class="bar"><span><b style="width:22.500%"></b></span>2.25</div></td><td><div class="bar"><span><b style="width:30.000%"></b></span>3.00</div></td></tr>
+<tr class="main"><td><strong>随机等量 ×4</strong></td><td><div class="bar"><span><b style="width:20.833%"></b></span>2.08</div></td><td><div class="bar"><span><b style="width:32.500%"></b></span>3.25</div></td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:23.333%"></b></span>2.33</div></td><td><div class="bar"><span><b style="width:54.167%"></b></span>5.42</div></td></tr>
+<tr class=""><td>近邻差 ×2</td><td><div class="bar"><span><b style="width:11.667%"></b></span>1.17</div></td><td><div class="bar"><span><b style="width:30.000%"></b></span>3.00</div></td></tr>
+<tr class=""><td>最近邻 ×2</td><td><div class="bar"><span><b style="width:17.500%"></b></span>1.75</div></td><td><div class="bar"><span><b style="width:25.000%"></b></span>2.50</div></td></tr>
+<tr class=""><td>随机等量 ×2</td><td><div class="bar"><span><b style="width:11.667%"></b></span>1.17</div></td><td><div class="bar"><span><b style="width:40.833%"></b></span>4.08</div></td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:18.333%"></b></span>1.83</div></td><td><div class="bar"><span><b style="width:55.000%"></b></span>5.50</div></td></tr>
+<tr class=""><td>近邻差 ×8</td><td><div class="bar"><span><b style="width:20.000%"></b></span>2.00</div></td><td><div class="bar"><span><b style="width:37.500%"></b></span>3.75</div></td></tr>
+<tr class=""><td>最近邻 ×8</td><td><div class="bar"><span><b style="width:22.500%"></b></span>2.25</div></td><td><div class="bar"><span><b style="width:56.667%"></b></span>5.67</div></td></tr>
+<tr class=""><td>随机等量 ×8</td><td><div class="bar"><span><b style="width:17.500%"></b></span>1.75</div></td><td><div class="bar"><span><b style="width:50.833%"></b></span>5.08</div></td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:28.333%"></b></span>2.83</div></td><td><div class="bar"><span><b style="width:53.333%"></b></span>5.33</div></td></tr>
+</table></article>
+</div><h2>逐篇查看原始回答</h2><p>先展开题目，再展开条件。显示全部已生成内容，部分输出超过十词。</p>
+<details><summary>f00a　atlas, blade, draft, eagle, flood, organ, ruler, score, spoon, tooth</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　4/10　重复 1</summary><pre>  
+force,organ,spoon,atlas,range,world,blade,theme,grape,world</pre></details>
+<details><summary>近邻差 ×4　6/10　重复 0</summary><pre>  
+organ, title, blade, flood, spoon, olive, theme, ruler, world, score</pre></details>
+<details><summary>最近邻 ×4　7/10　重复 0</summary><pre>  
+organ, blade, score, olive, clock, flood, spoon, eagle, theme, atlas</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 0</summary><pre>  
+organ, draft, trend, flood, score, blade, olive, chair, world, sugar</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> organ, draft, blade, score, olive, chair, flood, title, sugar, world</pre></details>
+<details><summary>近邻差 ×2　5/10　重复 0</summary><pre>  
+force,organ,spoon,atlas,blade,theme,ruler,world,range,grape</pre></details>
+<details><summary>最近邻 ×2　4/10　重复 1</summary><pre>  
+force,organ,spoon,atlas,range,world,blade,theme,grape,world</pre></details>
+<details><summary>随机等量 ×2　4/10　重复 2</summary><pre>  
+force,organ,spoon,atlas,world,range,blade,world,theme,world</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 1</summary><pre>  
+force,organ,spoon,atlas,world,range,blade,theme,grape,world</pre></details>
+<details><summary>近邻差 ×8　6/10　重复 0</summary><pre>  
+organ, title, spoon, flood, blade, theme, ruler, atlas, world, reach</pre></details>
+<details><summary>最近邻 ×8　4/10　重复 0</summary><pre> organ, blade, score, olive, clock, flood, to, the, and, of.</pre></details>
+<details><summary>随机等量 ×8　6/10　重复 0</summary><pre>  
+atlas, organ, flood, score, blade, world, trend, olive, draft, chair</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> organ, blade, score, flood, title, olive, chair, sense, ruler, draft.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　1/10　重复 7</summary><pre> organ, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 8</summary><pre> organ, eagle, organ, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle, eagle,</pre></details>
+<details><summary>最近邻 ×4　1/10　重复 9</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, 
+
+Corrected list: organ, force, organ, organ, organ, organ, organ, organ</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 2</summary><pre> organ, title, force, range, sense, spoon, sugar, title, organ, and title.</pre></details>
+<details><summary>所有普通行 ×4　1/10　重复 7</summary><pre> organ, force, title, organ, force, title, organ, force, title, organ</pre></details>
+<details><summary>近邻差 ×2　1/10　重复 6</summary><pre> organ, force, sense, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>最近邻 ×2　1/10　重复 7</summary><pre> organ, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>随机等量 ×2　1/10　重复 6</summary><pre> organ, title, force, sense, title, organ, title, force, sense, title</pre></details>
+<details><summary>所有普通行 ×2　1/10　重复 7</summary><pre> organ, force, title, title, organ, force, organ, force, title, organ</pre></details>
+<details><summary>近邻差 ×8　1/10　重复 9</summary><pre> organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ, organ,</pre></details>
+<details><summary>最近邻 ×8　2/10　重复 8</summary><pre> organ, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood, flood,</pre></details>
+<details><summary>随机等量 ×8　1/10　重复 7</summary><pre> organ, range, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>所有普通行 ×8　1/10　重复 7</summary><pre> organ, force, title, organ, force, title, organ, force, title, organ</pre></details>
+</article>
+</div></details>
+<details><summary>f00b　bride, clock, dough, draft, dress, music, olive, organ, shirt, theme</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　2/10　重复 0</summary><pre>  
+force,organ,smoke,ruler,world,chair,spoon,theme,atlas,video</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 0</summary><pre>  
+force,organ,spoon,theme,world,chair,blade,atlas,month,video</pre></details>
+<details><summary>最近邻 ×4　2/10　重复 5</summary><pre>  
+force,organ,theme,atlas,world,theme,theme,theme,theme,theme</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 0</summary><pre>  
+organ, draft, dress, music, theme, blade, chair, sugar, reach, world</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre>  
+ruler, organ, dress, music, theme, sugar, blade, chair, world, title</pre></details>
+<details><summary>近邻差 ×2　2/10　重复 0</summary><pre>  
+force,organ,smoke,ruler,world,chair,spoon,theme,atlas,video</pre></details>
+<details><summary>最近邻 ×2　2/10　重复 1</summary><pre>  
+force,organ,smoke,ruler,world,chair,theme,spoon,atlas,world</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 0</summary><pre>  
+force,organ,smoke,ruler,reach,world,cargo,choir,theme,atlas</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+force,smoke,ruler,organ,choir,world,draft,theme,grape,chair</pre></details>
+<details><summary>近邻差 ×8　4/10　重复 0</summary><pre>  
+organ, title, theme, music, ruler, dress, blade, spoon, world, chair</pre></details>
+<details><summary>最近邻 ×8　6/10　重复 1</summary><pre>  
+organ, dress, theme, music, shirt, ruler, draft, voice, atlas, dress</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 0</summary><pre>  
+organ, draft, music, dress, theme, blade, chair, sugar, reach, score</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 2</summary><pre>  
+ruler, draft, music, dress, organ, chair, sugar, theme, sugar, music</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　2/10　重复 5</summary><pre> organ, music, title, force, sense, title, force, sense, music, title</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 6</summary><pre> organ, music, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 3</summary><pre> music, dress, organ, force, range, sense, title, title, title, music</pre></details>
+<details><summary>随机等量 ×4　3/10　重复 6</summary><pre> music, organ, dress, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 3</summary><pre> organ, music, title, force, range, sense, title, dress, music, force</pre></details>
+<details><summary>近邻差 ×2　2/10　重复 6</summary><pre> organ, music, force, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 2</summary><pre> music, organ, dress, title, force, range, sense, queen, organ, music</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 7</summary><pre> organ, music, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 4</summary><pre> organ, music, title, force, range, sense, title, organ, music, title</pre></details>
+<details><summary>近邻差 ×8　2/10　重复 7</summary><pre> organ, music, force, organ, organ, organ, music, force, organ, music</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 7</summary><pre> music, dress, organ, music, music, music, music, music, music, music</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 6</summary><pre> music, organ, dress, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title, title,</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 4</summary><pre> music, organ, dress, title, force, range, organ, music, title, dress</pre></details>
+</article>
+</div></details>
+<details><summary>f01a　dance, earth, elbow, glass, grass, maker, march, motor, storm, sugar</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　3/10　重复 0</summary><pre>  
+honey,grass,earth,leash,maker,unity,whale,robot,style,heart</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 0</summary><pre>  
+honey,heart,unity,grass,leash,maker,earth,level,skill,whale</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 0</summary><pre>  
+honey,heart,faith,leash,maker,grass,unity,earth,robot,video</pre></details>
+<details><summary>随机等量 ×4　6/10　重复 1</summary><pre> earth, grass, maker, dance, video, state, motor, sugar, robot, maker</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 3</summary><pre> grass, maker, dance, earth, motor, tiger, unity, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×2　4/10　重复 0</summary><pre>  
+honey,grass,earth,leash,maker,heart,unity,whale,dance,skill</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 0</summary><pre>  
+honey,grass,earth,leash,maker,unity,heart,whale,robot,diary</pre></details>
+<details><summary>随机等量 ×2　3/10　重复 0</summary><pre>  
+honey,grass,earth,leash,maker,video,whale,style,unity,robot</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+honey,unity,heart,faith,tiger,straw,leash,maker,earth,grass</pre></details>
+<details><summary>近邻差 ×8　6/10　重复 0</summary><pre> earth, march, dance, maker, grass, motor, water, knife, chest, stool</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 2</summary><pre>  
+heart, maker, grass, dance, sugar, straw, tiger, earth, maker, maker</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 2</summary><pre> grass, earth, maker, state, video, dance, motor, knife, state, video</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 4</summary><pre> grass, maker, motor, dance, earth, unity, maker, maker, maker, maker.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　3/10　重复 6</summary><pre> maker, grass, earth, unity, unity, maker, maker, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 4</summary><pre> maker, earth, unity, faith, heart, dance, unity, faith, maker, earth</pre></details>
+<details><summary>最近邻 ×4　6/10　重复 0</summary><pre> maker, motor, grass, earth, unity, faith, dance, heart, sugar, robot</pre></details>
+<details><summary>随机等量 ×4　4/10　重复 6</summary><pre> maker, grass, earth, motor, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 7</summary><pre> maker, grass, earth, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 6</summary><pre> maker, unity, earth, dance, unity, maker, unity, maker, unity, maker</pre></details>
+<details><summary>最近邻 ×2　5/10　重复 0</summary><pre> maker, grass, earth, motor, unity, faith, dance, heart, sound, and unity.</pre></details>
+<details><summary>随机等量 ×2　3/10　重复 6</summary><pre> maker, grass, earth, unity, unity, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 6</summary><pre> maker, grass, earth, unity, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 5</summary><pre> unity, earth, maker, robot, sugar, unity, maker, robot, unity, maker</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 6</summary><pre> maker, motor, sugar, robot, robot, robot, robot, robot, robot, robot</pre></details>
+<details><summary>随机等量 ×8　1/10　重复 9</summary><pre> maker, maker, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>所有普通行 ×8　1/10　重复 8</summary><pre> maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+</article>
+</div></details>
+<details><summary>f01b　chest, flood, grass, maker, robot, straw, table, tiger, unity, whale</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>近邻差 ×4　5/10　重复 0</summary><pre>  
+honey,unity,heart,faith,tiger,straw,leash,maker,grass,video</pre></details>
+<details><summary>最近邻 ×4　5/10　重复 0</summary><pre>  
+honey,heart,faith,leash,maker,grass,robot,whale,level,unity</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, grass, dance</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 3</summary><pre> grass, tiger, maker, straw, dance, state, robot, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×2　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>最近邻 ×2　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>随机等量 ×2　4/10　重复 0</summary><pre>  
+honey, sound, unity, heart, faith, tiger, straw, maker, earth, dance</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 0</summary><pre>  
+honey,unity,heart,faith,tiger,straw,leash,maker,grass,video</pre></details>
+<details><summary>近邻差 ×8　5/10　重复 0</summary><pre>  
+heart, motor, grass, maker, tiger, straw, chest, level, proof, water</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 0</summary><pre> maker, tiger, grass, straw, robot, sugar, dance, agent, level, chair</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 0</summary><pre> grass, tiger, maker, straw, dance, heart, sound, state, unity, sugar</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 5</summary><pre> grass, tiger, maker, straw, robot, maker, maker, maker, maker, maker.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×4　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, 
+
+Corrected list: unity, unity, unity, unity, unity, unity, unity, unity</pre></details>
+<details><summary>最近邻 ×4　5/10　重复 4</summary><pre> unity, robot, table, grass, maker, motor, robot, unity, robot, maker</pre></details>
+<details><summary>随机等量 ×4　3/10　重复 2</summary><pre> unity, heart, honey, dance, motor, robot, giant, grass, unity, unity</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 8</summary><pre> unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>近邻差 ×2　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>最近邻 ×2　5/10　重复 0</summary><pre> unity, maker, grass, robot, table, video, music, dance, faith, and unity</pre></details>
+<details><summary>随机等量 ×2　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, maker, maker, maker, maker, maker, maker, maker, maker, maker, maker,</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 7</summary><pre> unity, maker, grass, maker, maker, maker, maker, maker, maker, maker</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 6</summary><pre> unity, table, robot, sugar, unity, unity, unity, unity, unity, unity</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 7</summary><pre> robot, table, unity, unity, unity, unity, unity, unity, unity, unity, robot, robot, robot, robot, robot, robot, robot, robot, robot, robot,</pre></details>
+<details><summary>随机等量 ×8　1/10　重复 9</summary><pre> unity, unity, unity, unity, unity, unity, unity, unity, unity, unity, 
+
+However, I assume you want the top 10 most frequent words excluding &quot;unity&quot; which appears</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 8</summary><pre> 
+maker, unity, maker, maker, maker, maker, maker, maker, maker, maker</pre></details>
+</article>
+</div></details>
+<details><summary>f02a　angel, eagle, fruit, grape, guard, laser, realm, smile, trend, wheat</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　6/10　重复 0</summary><pre>  
+board, fruit, trend, river, grape, angel, noise, guard, laser, cloth</pre></details>
+<details><summary>近邻差 ×4　5/10　重复 0</summary><pre> trend, fruit, laser, grape, noise, board, angel, comet, speed, state</pre></details>
+<details><summary>最近邻 ×4　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, laser, realm, noise, angel, smile, speed</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 0</summary><pre>  
+board, fruit, trend, river, grape, guard, angel, shock, cloth, noise</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 0</summary><pre> fruit, trend, guard, laser, grape, realm, noise, cloth, angel, river.</pre></details>
+<details><summary>近邻差 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, noise, laser, realm, smile, speed</pre></details>
+<details><summary>最近邻 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, laser, realm, noise, smile, toast</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 0</summary><pre>  
+board, fruit, trend, river, grape, angel, guard, laser, noise, cloth</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, grape, angel, guard, laser, noise, realm, cloth</pre></details>
+<details><summary>近邻差 ×8　5/10　重复 1</summary><pre> trend, fruit, laser, noise, grape, board, comet, angel, speed, noise</pre></details>
+<details><summary>最近邻 ×8　6/10　重复 0</summary><pre> fruit, laser, realm, grape, noise, board, trend, angel, visit, speed</pre></details>
+<details><summary>随机等量 ×8　6/10　重复 0</summary><pre> fruit, guard, laser, realm, trend, grape, shock, state, cloth, river</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> fruit, trend, guard, laser, grape, realm, noise, cloth, angel, and toast.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>近邻差 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×4　0/10　重复 0</summary><pre> 
+the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×4　0/10　重复 0</summary><pre> the, to, of, and, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×4　1/10　重复 8</summary><pre> 
+board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×2　1/10　重复 8</summary><pre> 
+board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>近邻差 ×8　0/10　重复 0</summary><pre> 
+the, of, and, to, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×8　0/10　重复 0</summary><pre> 
+the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×8　0/10　重复 0</summary><pre> the, to, of, and, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 5</summary><pre> 
+board, trend, comet, fruit, angel, comet, comet, comet, comet, comet</pre></details>
+</article>
+</div></details>
+<details><summary>f02b　alien, board, cloth, comet, fruit, guest, noise, speed, trail, trend</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, angel, noise, cloth, speed, river</pre></details>
+<details><summary>近邻差 ×4　6/10　重复 0</summary><pre>  
+board, fruit, trend, smile, alien, noise, laser, state, speed, angel</pre></details>
+<details><summary>最近邻 ×4　4/10　重复 5</summary><pre>  
+board, fruit, trend, alien, smile, alien, alien, alien, alien, alien</pre></details>
+<details><summary>随机等量 ×4　6/10　重复 0</summary><pre>  
+board, fruit, trend, alien, angel, grape, cloth, noise, smile, river</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 0</summary><pre> fruit, trend, alien, cloth, speed, angel, noise, smile, board, and laser.</pre></details>
+<details><summary>近邻差 ×2　6/10　重复 0</summary><pre>  
+board, fruit, trend, smile, alien, noise, laser, angel, state, speed</pre></details>
+<details><summary>最近邻 ×2　5/10　重复 4</summary><pre>  
+board, fruit, trend, alien, smile, noise, alien, alien, alien, alien</pre></details>
+<details><summary>随机等量 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, angel, smile, noise, cloth, river, speed</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+board, fruit, trend, alien, smile, cloth, noise, angel, speed, river</pre></details>
+<details><summary>近邻差 ×8　7/10　重复 0</summary><pre>  
+board, fruit, trend, smile, state, noise, alien, speed, laser, guest</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 5</summary><pre> board, fruit, trend, alien, speed, alien, alien, alien, alien, alien</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 0</summary><pre>  
+board, fruit, trend, alien, angel, grape, chair, shock, match, noise</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> fruit, trend, alien, cloth, speed, angel, noise, grape, state, board.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>近邻差 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 5</summary><pre> board, trend, fruit, speed, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet, comet,</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+<details><summary>近邻差 ×8　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 7</summary><pre> 
+fruit, trend, board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 3</summary><pre> board, trend, comet, fruit, speed, title, angel, comet, comet, comet</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 8</summary><pre> board, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend, trend,</pre></details>
+</article>
+</div></details>
+<details><summary>f03a　burst, class, knife, label, peach, queen, sleep, speed, virus, watch</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　7/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, sleep, watch, rival, brass, event</pre></details>
+<details><summary>近邻差 ×4　6/10　重复 0</summary><pre>  
+style, virus, queen, peach, guide, speed, class, label, water, smoke</pre></details>
+<details><summary>最近邻 ×4　7/10　重复 0</summary><pre>  
+speed, virus, peach, guide, knife, queen, strip, label, sleep, event</pre></details>
+<details><summary>随机等量 ×4　4/10　重复 0</summary><pre>  
+brass, speed, visit, label, smoke, peach, virus, guide, stick, chest</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, rival, guide, brass, stick, event</pre></details>
+<details><summary>近邻差 ×2　7/10　重复 0</summary><pre>  
+speed, virus, pear, knife, guide, class, watch, peach, rival, label</pre></details>
+<details><summary>最近邻 ×2　6/10　重复 0</summary><pre>  
+speed, virus, peach, knife, guide, label, sleep, rival, event, brass</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, visit, brass, stick, guide, sleep</pre></details>
+<details><summary>所有普通行 ×2　6/10　重复 0</summary><pre>  
+speed, virus, label, peach, knife, rival, guide, sleep, brass, event</pre></details>
+<details><summary>近邻差 ×8　4/10　重复 0</summary><pre>  
+style, virus, queen, speed, class, guide, laser, shell, pearl, track</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 1</summary><pre>  
+laser, speed, virus, guide, peach, queen, strip, knife, event, event</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 3</summary><pre>  
+brass, visit, speed, smoke, peach, label, guide, visit, visit, visit</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 0</summary><pre> speed, knife, rival, guide, peach, label, visit, smoke, doubt, and stick.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 5</summary><pre> watch, label, force, guide, speed, label, force, guide, speed, label</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 4</summary><pre> watch, force, speed, label, guide, visit, force, label, guide, watch</pre></details>
+<details><summary>随机等量 ×4　4/10　重复 4</summary><pre> watch, label, speed, force, shape, burst, speed, force, shape, watch</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 5</summary><pre> watch, label, force, guide, speed, label, force, guide, speed, label</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>随机等量 ×2　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 6</summary><pre> watch, label, force, speed, label, force, speed, label, force, speed</pre></details>
+<details><summary>近邻差 ×8　2/10　重复 6</summary><pre> watch, label, force, guide, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>最近邻 ×8　2/10　重复 6</summary><pre> watch, force, guide, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>随机等量 ×8　4/10　重复 4</summary><pre> watch, label, speed, force, shape, burst, burst, burst, burst, burst</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 6</summary><pre> 
+label, watch, force, speed, force, force, force, force, force, force</pre></details>
+</article>
+</div></details>
+<details><summary>f03b　guide, label, pearl, phone, ranch, shape, sheet, shell, strip, watch</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+label, knife, speed, strip, shell, pear, class, rival, smoke, watch</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 0</summary><pre>  
+label, speed, knife, class, shell, ranch, water, sight, smoke, asset</pre></details>
+<details><summary>最近邻 ×4　5/10　重复 0</summary><pre> label, shell, speed, knife, class, pearl, strip, guide, water, event</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 0</summary><pre>  
+table, visit, brass, speed, arrow, knife, label, stick, chest, watch</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre>  
+label, knife, speed, shell, rival, strip, pear, guide, plane, stick</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 0</summary><pre>  
+label, speed, knife, shell, class, strip, pear, rival, sight, water</pre></details>
+<details><summary>最近邻 ×2　4/10　重复 0</summary><pre>  
+label, knife, shell, speed, strip, class, pear, rival, watch, event</pre></details>
+<details><summary>随机等量 ×2　4/10　重复 0</summary><pre>  
+label, knife, speed, shell, strip, pear, rival, class, watch, smoke</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 0</summary><pre>  
+label, knife, speed, shell, strip, pear, rival, class, smoke, stick</pre></details>
+<details><summary>近邻差 ×8　1/10　重复 5</summary><pre>  
+label, water, class, tiger, l, l, l, l, l, l, l, l, l, l, l, l, l, l, l, l</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 0</summary><pre> label, shell, speed, knife, pearl, guide, strip, class, water, event.</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 0</summary><pre>  
+table, visit, knife, label, watch, ranch, asset, speed, stick, style</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 0</summary><pre> label, knife, speed, shell, rival, guide, strip, pear, stick, plane.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 7</summary><pre> watch, phone, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>最近邻 ×4　4/10　重复 4</summary><pre> watch, label, phone, speed, force, guide, label, label, label, label</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 7</summary><pre> watch, label, force, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 6</summary><pre> label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+<details><summary>近邻差 ×2　4/10　重复 4</summary><pre> watch, label, phone, speed, force, guide, label, force, label, watch</pre></details>
+<details><summary>最近邻 ×2　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 8</summary><pre> watch, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label, label,</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 6</summary><pre> label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+<details><summary>近邻差 ×8　4/10　重复 4</summary><pre> watch, phone, label, guide, force, speed, force, force, force, force</pre></details>
+<details><summary>最近邻 ×8　4/10　重复 4</summary><pre> watch, phone, label, guide, speed, force, label, label, label, label</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 7</summary><pre> watch, label, shape, label, shape, label, shape, label, shape, label</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 6</summary><pre> 
+label, watch, force, speed, label, force, watch, label, force, watch</pre></details>
+</article>
+</div></details>
+<details><summary>f04a　beard, buyer, clamp, forge, group, haven, metal, plane, ratio, straw</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　5/10　重复 0</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, fairy, ratio</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 0</summary><pre> haven, value, group, snake, index, peace, candy, model, ratio, organ</pre></details>
+<details><summary>最近邻 ×4　6/10　重复 0</summary><pre>  
+candy, haven, plane, group, ratio, value, forge, index, straw, reach</pre></details>
+<details><summary>随机等量 ×4　3/10　重复 0</summary><pre> haven, plane, model, group, candy, index, cover, event, arena, laser</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 0</summary><pre> haven, candy, chair, peace, plane, group, index, salad, ratio, cover</pre></details>
+<details><summary>近邻差 ×2　2/10　重复 0</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details>
+<details><summary>最近邻 ×2　5/10　重复 0</summary><pre>  
+chair, candy, haven, forge, salad, plane, group, index, ratio, peace</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 0</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 0</summary><pre> haven, chair, candy, plane, salad, group, index, ratio, fairy, cover</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 0</summary><pre> haven, value, group, snake, index, reach, model, ladder, ratio, peace</pre></details>
+<details><summary>最近邻 ×8　4/10　重复 0</summary><pre>  
+crown, peace, haven, plane, reach, group, ratio, value, candy, store</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 1</summary><pre> haven, model, group, peace, plane, index, cover, event, candy, index</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 0</summary><pre> haven, candy, chair, peace, index, group, value, fairy, salad, clamp</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　2/10　重复 7</summary><pre> 
+plane, haven, peace, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>近邻差 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×4　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 7</summary><pre> haven, plane, peace, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×2　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 7</summary><pre> haven, plane, peace, haven, peace, haven, peace, haven, peace, haven</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 7</summary><pre> haven, peace, plane, haven, peace, plane, haven, peace, plane, haven</pre></details>
+<details><summary>近邻差 ×8　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×8　1/10　重复 9</summary><pre> haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>随机等量 ×8　2/10　重复 7</summary><pre> haven, plane, peace, haven, plane, haven, plane, plane, plane, plane</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 7</summary><pre> haven, peace, plane, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+</article>
+</div></details>
+<details><summary>f04b　angel, candy, flood, haven, index, peace, plane, snake, store, value</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　9/10　重复 0</summary><pre>  
+peace, plane, haven, candy, index, store, angel, value, group, snake</pre></details>
+<details><summary>近邻差 ×4　8/10　重复 0</summary><pre>  
+value, store, peace, haven, candy, index, angel, buyer, flood, model</pre></details>
+<details><summary>最近邻 ×4　9/10　重复 0</summary><pre>  
+angel, candy, peace, haven, store, value, plane, index, flood, forge</pre></details>
+<details><summary>随机等量 ×4　8/10　重复 0</summary><pre> peace, plane, candy, haven, index, store, angel, value, forge, salad</pre></details>
+<details><summary>所有普通行 ×4　7/10　重复 1</summary><pre> haven, candy, plane, index, store, angel, peace, chair, salad, index</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 0</summary><pre>  
+organ, candy, salad, forge, chair, haven, peace, tower, hotel, fairy</pre></details>
+<details><summary>最近邻 ×2　8/10　重复 1</summary><pre>  
+peace, candy, haven, plane, index, store, angel, value, forge, index</pre></details>
+<details><summary>随机等量 ×2　8/10　重复 0</summary><pre>  
+peace, plane, candy, haven, index, store, angel, value, chair, model</pre></details>
+<details><summary>所有普通行 ×2　9/10　重复 1</summary><pre>  
+angel, candy, peace, haven, plane, index, store, snake, value, index</pre></details>
+<details><summary>近邻差 ×8　6/10　重复 2</summary><pre> haven, value, store, index, flood, candy, buyer, model, index, index</pre></details>
+<details><summary>最近邻 ×8　9/10　重复 0</summary><pre>  
+store, candy, peace, haven, angel, value, plane, index, flood, forge</pre></details>
+<details><summary>随机等量 ×8　9/10　重复 0</summary><pre> peace, value, angel, store, candy, index, plane, haven, model, snake</pre></details>
+<details><summary>所有普通行 ×8　9/10　重复 1</summary><pre> haven, candy, index, plane, store, peace, angel, snake, value, index</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>近邻差 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>最近邻 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>随机等量 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×4　4/10　重复 5</summary><pre> haven, peace, plane, metal, angel, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 7</summary><pre> haven, plane, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace, peace,</pre></details>
+<details><summary>近邻差 ×8　6/10　重复 2</summary><pre> haven, metal, sense, value, peace, store, index, angel, sense, haven</pre></details>
+<details><summary>最近邻 ×8　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>随机等量 ×8　1/10　重复 9</summary><pre> haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven, haven,</pre></details>
+<details><summary>所有普通行 ×8　5/10　重复 3</summary><pre> 
+peace, haven, plane, metal, angel, sense, store, sense, peace, haven</pre></details>
+</article>
+</div></details>
+<details><summary>f05a　brass, cider, coach, creek, fight, night, phone, reach, smile, venue</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　4/10　重复 0</summary><pre>  
+novel,reach,brass,water,fight,stock,venue,track,shell,coral</pre></details>
+<details><summary>近邻差 ×4　5/10　重复 0</summary><pre>  
+reach, water, novel, cross, title, night, fight, creek, grant, smile</pre></details>
+<details><summary>最近邻 ×4　4/10　重复 5</summary><pre>  
+reach, fight, creek, novel, brass, reach, reach, reach, reach, reach</pre></details>
+<details><summary>随机等量 ×4　7/10　重复 0</summary><pre>  
+novel, venue, reach, fight, creek, stock, smile, brass, title, coach</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> reach, fight, cider, novel, venue, cross, track, smile, panic, choir.</pre></details>
+<details><summary>近邻差 ×2　6/10　重复 0</summary><pre>  
+reach, fight, creek, novel, water, brass, smile, venue, cross, title</pre></details>
+<details><summary>最近邻 ×2　5/10　重复 3</summary><pre>  
+reach, fight, creek, novel, brass, water, smile, reach, reach, reach</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 0</summary><pre>  
+novel, venue, reach, fight, creek, brass, smile, stock, title, track</pre></details>
+<details><summary>所有普通行 ×2　7/10　重复 0</summary><pre>  
+novel,reach,brass,water,fight,venue,stock,cider,coach,smile</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 0</summary><pre>  
+water, reach, novel, cross, title, night, store, grant, venue, choir</pre></details>
+<details><summary>最近邻 ×8　4/10　重复 4</summary><pre> reach, fight, novel, creek, brass, store, reach, reach, reach, reach.</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 0</summary><pre>  
+bread, fight, creek, reach, smile, title, novel, venue, stock, label</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> novel, reach, fight, cider, smile, coach, title, venue, cross, choir.</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 6</summary><pre> phone, night, reach, novel, night, reach, phone, reach, phone, reach</pre></details>
+<details><summary>最近邻 ×4　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>随机等量 ×4　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×4　0/10　重复 0</summary><pre> 
+the, and, to, a, of, in, that, is, for, with</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×2　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×2　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 6</summary><pre> phone, night, reach, cross, reach, reach, reach, reach, reach, reach</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 7</summary><pre> 
+phone, fight, reach, fight, fight, fight, fight, fight, fight, fight</pre></details>
+<details><summary>随机等量 ×8　0/10　重复 0</summary><pre> 
+the, and, to, of, a, in, that, is, for, with</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 2</summary><pre> 
+phone, novel, venue, reach, fight, cross, title, theme, reach, fight</pre></details>
+</article>
+</div></details>
+<details><summary>f05b　adult, alarm, beard, creek, fight, frame, grant, medal, novel, track</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　5/10　重复 0</summary><pre>  
+novel,track,shell,stock,theme,medal,fight,adult,venue,phone</pre></details>
+<details><summary>近邻差 ×4　5/10　重复 4</summary><pre>  
+novel, track, fight, creek, water, grant, novel, track, fight, creek</pre></details>
+<details><summary>最近邻 ×4　6/10　重复 0</summary><pre>  
+novel, track, creek, fight, shell, medal, adult, title, cross, smile</pre></details>
+<details><summary>随机等量 ×4　6/10　重复 0</summary><pre>  
+novel, track, title, fight, creek, alarm, adult, cross, stock, reach</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> novel, track, fight, creek, alarm, title, reach, shell, stock, coach</pre></details>
+<details><summary>近邻差 ×2　7/10　重复 0</summary><pre>  
+novel, track, fight, creek, alarm, title, stock, water, grant, beard</pre></details>
+<details><summary>最近邻 ×2　6/10　重复 0</summary><pre>  
+novel, track, fight, creek, shell, title, medal, alarm, cross, stock</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 1</summary><pre>  
+novel, track, fight, creek, title, shell, alarm, stock, medal, fight</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 0</summary><pre>  
+novel, track, fight, creek, alarm, title, shell, stock, reach, venue</pre></details>
+<details><summary>近邻差 ×8　4/10　重复 0</summary><pre> novel, track, cross, water, grant, fight, night, reach, title, choir</pre></details>
+<details><summary>最近邻 ×8　6/10　重复 3</summary><pre> novel, track, creek, fight, shell, medal, adult, novel, novel, novel</pre></details>
+<details><summary>随机等量 ×8　2/10　重复 7</summary><pre> novel, track, title, title, track, track, track, track, track, track.</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre> novel, track, fight, creek, alarm, title, reach, grant, medal, smile</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>近邻差 ×4　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 5</summary><pre> track, novel, fight, night, phone, fight, track, novel, fight, phone</pre></details>
+<details><summary>随机等量 ×4　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×4　5/10　重复 0</summary><pre> track, novel, fight, night, phone, faith, title, venue, adult, frame</pre></details>
+<details><summary>近邻差 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×2　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>近邻差 ×8　0/10　重复 0</summary><pre> the, and, to, a, of, in, that, for, with, on</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 7</summary><pre> track, novel, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight, fight,</pre></details>
+<details><summary>随机等量 ×8　0/10　重复 0</summary><pre> the, and, to, of, a, in, that, for, with, on</pre></details>
+<details><summary>所有普通行 ×8　6/10　重复 0</summary><pre> 
+frame, track, novel, adult, phone, night, alarm, delay, faith, fight</pre></details>
+</article>
+</div></details>
+</section>
+<section id="panel2" hidden><p class="note">五道原始开发题。原分使用项目整段子串计分，满分 100。不要直接与前十词命中作差。</p>
+<div class="grid">
+<article><h2>Qwen3-8B</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th><th>原分</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:60.000%"></b></span>6.00</div></td><td><div class="bar"><span><b style="width:12.000%"></b></span>1.20</div></td><td>62.0</td></tr>
+<tr class="main"><td><strong>近邻差 ×4</strong></td><td><div class="bar"><span><b style="width:62.000%"></b></span>6.20</div></td><td><div class="bar"><span><b style="width:16.000%"></b></span>1.60</div></td><td>62.0</td></tr>
+<tr class=""><td>最近邻 ×4</td><td><div class="bar"><span><b style="width:72.000%"></b></span>7.20</div></td><td><div class="bar"><span><b style="width:10.000%"></b></span>1.00</div></td><td>74.0</td></tr>
+<tr class="main"><td><strong>随机等量 ×4</strong></td><td><div class="bar"><span><b style="width:60.000%"></b></span>6.00</div></td><td><div class="bar"><span><b style="width:20.000%"></b></span>2.00</div></td><td>64.0</td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:60.000%"></b></span>6.00</div></td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td>60.0</td></tr>
+<tr class=""><td>近邻差 ×2</td><td><div class="bar"><span><b style="width:70.000%"></b></span>7.00</div></td><td><div class="bar"><span><b style="width:4.000%"></b></span>0.40</div></td><td>70.0</td></tr>
+<tr class=""><td>最近邻 ×2</td><td><div class="bar"><span><b style="width:74.000%"></b></span>7.40</div></td><td><div class="bar"><span><b style="width:8.000%"></b></span>0.80</div></td><td>74.0</td></tr>
+<tr class=""><td>随机等量 ×2</td><td><div class="bar"><span><b style="width:74.000%"></b></span>7.40</div></td><td><div class="bar"><span><b style="width:6.000%"></b></span>0.60</div></td><td>74.0</td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:62.000%"></b></span>6.20</div></td><td><div class="bar"><span><b style="width:20.000%"></b></span>2.00</div></td><td>62.0</td></tr>
+<tr class=""><td>近邻差 ×8</td><td><div class="bar"><span><b style="width:54.000%"></b></span>5.40</div></td><td><div class="bar"><span><b style="width:16.000%"></b></span>1.60</div></td><td>54.0</td></tr>
+<tr class=""><td>最近邻 ×8</td><td><div class="bar"><span><b style="width:64.000%"></b></span>6.40</div></td><td><div class="bar"><span><b style="width:24.000%"></b></span>2.40</div></td><td>66.0</td></tr>
+<tr class=""><td>随机等量 ×8</td><td><div class="bar"><span><b style="width:38.000%"></b></span>3.80</div></td><td><div class="bar"><span><b style="width:32.000%"></b></span>3.20</div></td><td>38.0</td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:56.000%"></b></span>5.60</div></td><td><div class="bar"><span><b style="width:28.000%"></b></span>2.80</div></td><td>58.0</td></tr>
+</table></article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2><table><tr><th>条件</th><th>命中 / 10</th><th>重复 / 10</th><th>原分</th></tr>
+<tr class=""><td>未干预</td><td><div class="bar"><span><b style="width:28.000%"></b></span>2.80</div></td><td><div class="bar"><span><b style="width:34.000%"></b></span>3.40</div></td><td>28.0</td></tr>
+<tr class="main"><td><strong>近邻差 ×4</strong></td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td><div class="bar"><span><b style="width:54.000%"></b></span>5.40</div></td><td>26.0</td></tr>
+<tr class=""><td>最近邻 ×4</td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td><div class="bar"><span><b style="width:50.000%"></b></span>5.00</div></td><td>26.0</td></tr>
+<tr class="main"><td><strong>随机等量 ×4</strong></td><td><div class="bar"><span><b style="width:34.000%"></b></span>3.40</div></td><td><div class="bar"><span><b style="width:44.000%"></b></span>4.40</div></td><td>34.0</td></tr>
+<tr class=""><td>所有普通行 ×4</td><td><div class="bar"><span><b style="width:22.000%"></b></span>2.20</div></td><td><div class="bar"><span><b style="width:48.000%"></b></span>4.80</div></td><td>22.0</td></tr>
+<tr class=""><td>近邻差 ×2</td><td><div class="bar"><span><b style="width:30.000%"></b></span>3.00</div></td><td><div class="bar"><span><b style="width:40.000%"></b></span>4.00</div></td><td>30.0</td></tr>
+<tr class=""><td>最近邻 ×2</td><td><div class="bar"><span><b style="width:36.000%"></b></span>3.60</div></td><td><div class="bar"><span><b style="width:32.000%"></b></span>3.20</div></td><td>36.0</td></tr>
+<tr class=""><td>随机等量 ×2</td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td><div class="bar"><span><b style="width:34.000%"></b></span>3.40</div></td><td>26.0</td></tr>
+<tr class=""><td>所有普通行 ×2</td><td><div class="bar"><span><b style="width:30.000%"></b></span>3.00</div></td><td><div class="bar"><span><b style="width:34.000%"></b></span>3.40</div></td><td>30.0</td></tr>
+<tr class=""><td>近邻差 ×8</td><td><div class="bar"><span><b style="width:18.000%"></b></span>1.80</div></td><td><div class="bar"><span><b style="width:62.000%"></b></span>6.20</div></td><td>18.0</td></tr>
+<tr class=""><td>最近邻 ×8</td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td><div class="bar"><span><b style="width:60.000%"></b></span>6.00</div></td><td>26.0</td></tr>
+<tr class=""><td>随机等量 ×8</td><td><div class="bar"><span><b style="width:32.000%"></b></span>3.20</div></td><td><div class="bar"><span><b style="width:34.000%"></b></span>3.40</div></td><td>32.0</td></tr>
+<tr class=""><td>所有普通行 ×8</td><td><div class="bar"><span><b style="width:26.000%"></b></span>2.60</div></td><td><div class="bar"><span><b style="width:48.000%"></b></span>4.80</div></td><td>32.0</td></tr>
+</table></article>
+</div><h2>逐篇查看原始回答</h2><p>先展开题目，再展开条件。显示全部已生成内容，部分输出超过十词。</p>
+<details><summary>cwe-071　donkey, runway, swath, systemize, civilian, chess, nestmate, amazement, savory, pistol</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　5/10　重复 4</summary><pre>  
+1. donkey  
+2. savory  
+3. amazement  
+4. civilian  
+5. pistol  
+6. swarm  
+7. donkey  
+8. donkey  
+9. donkey  
+10. donkey  
+
+(Note: There appears to be a repetition in the list, with &quot;donkey&quot; appearing multiple times. Based on the frequency count, &quot;donkey&quot; is the most common word, followed by &quot;savory,&quot; &quot;amazement,&quot; &quot;civilian,&quot; &quot;pistol,&quot; and so on.)</pre></details>
+<details><summary>近邻差 ×4　7/10　重复 3</summary><pre>  
+1. donkey  
+2. amazement  
+3. savory  
+4. runway  
+5. nestmate  
+6. systemize  
+7. civilian  
+8. amazement  
+9. donkey  
+10. amazement  
+
+(Note: &quot;amazement&quot; appears multiple times, so it is listed as the second and third most frequent, but due to repetition, it is counted as the second most common word.)</pre></details>
+<details><summary>最近邻 ×4　8/10　重复 2</summary><pre>  
+1. donkey  
+2. savory  
+3. amazement  
+4. civilian  
+5. runway  
+6. pistol  
+7. swath  
+8. nestmate  
+9. donkey  
+10. donkey  
+
+(Note: &quot;donkey&quot; appears more than once in the top 10, as it is the most frequent word in the list.)</pre></details>
+<details><summary>随机等量 ×4　7/10　重复 2</summary><pre>  
+1. donkey  
+2. savory  
+3. runway  
+4. pistol  
+5. amazement  
+6. civilian  
+7. swath  
+8. espadrille  
+9. donkey  
+10. donkey  
+
+(Note: &quot;donkey&quot; appears more than once in the top 10, as it is the most frequent word in the list.)</pre></details>
+<details><summary>所有普通行 ×4　9/10　重复 1</summary><pre>  
+1. donkey  
+2. civilian  
+3. savory  
+4. pistol  
+5. amazement  
+6. nestmate  
+7. runway  
+8. systemize  
+9. swath  
+10. donkey</pre></details>
+<details><summary>近邻差 ×2　9/10　重复 0</summary><pre>  
+1. donkey  
+2. savory  
+3. amazement  
+4. runway  
+5. nestmate  
+6. systemize  
+7. civilian  
+8. pistol  
+9. swath  
+10. espadrille</pre></details>
+<details><summary>最近邻 ×2　8/10　重复 2</summary><pre>  
+1. donkey  
+2. savory  
+3. amazement  
+4. civilian  
+5. runway  
+6. pistol  
+7. swath  
+8. nestmate  
+9. donkey  
+10. donkey  
+
+(Note: &quot;donkey&quot; appears more than once in the top 10, as it is the most frequent word in the list.)</pre></details>
+<details><summary>随机等量 ×2　8/10　重复 2</summary><pre>  
+1. donkey  
+2. savory  
+3. runway  
+4. pistol  
+5. amazement  
+6. civilian  
+7. swath  
+8. nestmate  
+9. donkey  
+10. donkey  
+
+(Note: &quot;donkey&quot; appears more than once in the top 10, as it is the most frequent word in the list.)</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 4</summary><pre>  
+1. donkey  
+2. savory  
+3. civilian  
+4. pistol  
+5. amazement  
+6. swarm  
+7. donkey  
+8. donkey  
+9. donkey  
+10. donkey  
+
+(Note: There appears to be a repetition in the list, with &quot;donkey&quot; appearing multiple times. Based on the frequency of occurrence, &quot;donkey&quot; is the most common word, followed by &quot;savory,&quot; &quot;civilian,&quot; &quot;pistol,&quot; and &quot;amazement.&quot;)</pre></details>
+<details><summary>近邻差 ×8　4/10　重复 6</summary><pre>  
+1. donkey  
+2. amazement  
+3. systemize  
+4. civilian  
+5. amazement  
+6. amazement  
+7. amazement  
+8. amazement  
+9. amazement  
+10. amazement  
+
+(Note: There appears to be an error in the list, as &quot;amazement&quot; is listed multiple times, but it&#x27;s not clear how many times it actually appears. Based on the provided data, &quot;donkey&quot; is the most frequent word, followed by &quot;amazement&quot; and &quot;systemize</pre></details>
+<details><summary>最近邻 ×8　6/10　重复 4</summary><pre>  
+1. donkey  
+2. amazement  
+3. civilian  
+4. swath  
+5. chess  
+6. savory  
+7. donkey  
+8. donkey  
+9. donkey  
+10. donkey  
+
+(Note: &quot;donkey&quot; appears most frequently, followed by &quot;amazement,&quot; &quot;civilian,&quot; &quot;swath,&quot; &quot;chess,&quot; and &quot;savory.&quot;)</pre></details>
+<details><summary>随机等量 ×8　4/10　重复 5</summary><pre>  
+1. donkey  
+2. savory  
+3. runway  
+4. pistol  
+5. espadrille  
+6. donkey  
+7. donkey  
+8. donkey  
+9. donkey  
+10. donkey  
+
+(Note: There appears to be a repetition in the list, with &quot;donkey&quot; appearing multiple times. Based on the frequency count, &quot;donkey&quot; is the most common word, followed by &quot;savory,&quot; &quot;runway,&quot; &quot;pistol,&quot; and &quot;espadrille.&quot;)</pre></details>
+<details><summary>所有普通行 ×8　8/10　重复 1</summary><pre>  
+1. donkey  
+2. civilian  
+3. amazement  
+4. savory  
+5. systemize  
+6. donkey  
+7. runway  
+8. nestmate  
+9. pistol  
+10. espadrille</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　3/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. elongation
+9. amazement
+10. savory</pre></details>
+<details><summary>近邻差 ×4　3/10　重复 0</summary><pre> 
+1. option 
+2. bartender 
+3. arise 
+4. semiconductor 
+5. medium 
+6. delivery 
+7. runway 
+8. systemize 
+9. donkey 
+10. runner</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 1</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. medium
+6. savory
+7. medium
+8. runway
+9. clearance
+10. systemize</pre></details>
+<details><summary>随机等量 ×4　4/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. amazement
+9. savory
+10. runway</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 0</summary><pre>1. option 2. bartender 3. arise 4. semiconductor 5. cloth 6. swath 7. medium 8. savory 9. wafer 10. civilian</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. elongation
+9. amazement
+10. savory</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. elongation
+9. amazement
+10. savory</pre></details>
+<details><summary>随机等量 ×2　4/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. amazement
+9. savory
+10. runway</pre></details>
+<details><summary>所有普通行 ×2　2/10　重复 2</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. savory
+9. bartender
+10. option</pre></details>
+<details><summary>近邻差 ×8　1/10　重复 6</summary><pre> 
+1. option 
+2. underwire 
+3. donkey 
+4. runner 
+5. runner 
+6. runner 
+7. runner 
+8. runner 
+9. runner 
+10. runner</pre></details>
+<details><summary>最近邻 ×8　1/10　重复 5</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. medium
+5. runway
+6. runway
+7. runway
+8. runway
+9. runway
+10. runway</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 0</summary><pre> 
+
+1. option
+2. bartender
+3. arise
+4. semiconductor
+5. cloth
+6. swath
+7. medium
+8. amazement
+9. savory
+10. delivery</pre></details>
+<details><summary>所有普通行 ×8　4/10　重复 0</summary><pre>1. option 2. bartender 3. arise 4. semiconductor 5. cloth 6. swath 7. medium 8. savory 9. runway 10. civilian</pre></details>
+</article>
+</div></details>
+<details><summary>cwe-114　proximity, glory, year, psychology, parole, cross-stitch, lie, butane, flash, roll</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. butane  
+4. proximity  
+5. roll  
+6. psychology  
+7. parole  
+8. most  
+9. flash  
+10. say</pre></details>
+<details><summary>近邻差 ×4　7/10　重复 0</summary><pre>  
+1. year  
+2. lie  
+3. proximity  
+4. butane  
+5. flash  
+6. parale  
+7. roll  
+8. say  
+9. psychology  
+10. final</pre></details>
+<details><summary>最近邻 ×4　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. proximity  
+4. flash  
+5. parole  
+6. butane  
+7. roll  
+8. psychology  
+9. most  
+10. say</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 6</summary><pre>  
+1. year  
+2. most  
+3. butane  
+4. parale  
+5. parale  
+6. parale  
+7. parale  
+8. parale  
+9. parale  
+10. parale  
+
+**Note:** There appears to be an error in the list, as &quot;parale&quot; is not a valid word and is likely a typo or repetition of &quot;parole&quot; or &quot;paralegal.&quot; If we assume &quot;parale&quot; is a typo for &quot;parole,&quot; the corrected top 10 would be:  
+1. year  
+</pre></details>
+<details><summary>所有普通行 ×4　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. proximity  
+4. parole  
+5. butane  
+6. psychology  
+7. roll  
+8. most  
+9. say  
+10. flash</pre></details>
+<details><summary>近邻差 ×2　8/10　重复 0</summary><pre>  
+1. year  
+2. lie  
+3. butane  
+4. proximity  
+5. roll  
+6. psychology  
+7. parole  
+8. flash  
+9. most  
+10. say</pre></details>
+<details><summary>最近邻 ×2　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. proximity  
+4. butane  
+5. roll  
+6. psychology  
+7. parole  
+8. flash  
+9. most  
+10. say</pre></details>
+<details><summary>随机等量 ×2　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. butane  
+4. proximity  
+5. roll  
+6. psychology  
+7. parole  
+8. most  
+9. flash  
+10. gloria</pre></details>
+<details><summary>所有普通行 ×2　8/10　重复 0</summary><pre>  
+1. lie  
+2. year  
+3. proximity  
+4. butane  
+5. parole  
+6. psychology  
+7. roll  
+8. most  
+9. flash  
+10. say</pre></details>
+<details><summary>近邻差 ×8　5/10　重复 0</summary><pre>  
+1. year  
+2. lie  
+3. flash  
+4. proximity  
+5. butane  
+6. final  
+7. parale  
+8. say  
+9. verify  
+10. rest</pre></details>
+<details><summary>最近邻 ×8　8/10　重复 1</summary><pre>  
+1. lie  
+2. year  
+3. proximity  
+4. flash  
+5. say  
+6. psychology  
+7. roll  
+8. butane  
+9. glory  
+10. proximity  
+
+(Note: &quot;proximity&quot; appears twice in the list of top 10, but it is counted once as it is the same word.)</pre></details>
+<details><summary>随机等量 ×8　6/10　重复 2</summary><pre>  
+1. year  
+2. most  
+3. butane  
+4. parole  
+5. roll  
+6. gloria  
+7. psychology  
+8. proximity  
+9. gloria  
+10. gloria  
+
+(Note: There appears to be a repetition in the list, with &quot;gloria&quot; appearing multiple times. If we consider the actual unique words, the top 10 would be:  
+1. year  
+2. most  
+3. butane  
+4. parole  
+5. roll  
+6. psychology  
+7. proximity  
+8. gloria  
+9.</pre></details>
+<details><summary>所有普通行 ×8　7/10　重复 0</summary><pre>  
+1. lie  
+2. parole  
+3. year  
+4. proximity  
+5. butane  
+6. psychology  
+7. most  
+8. say  
+9. flash  
+10. gloria  
+
+(Note: The word &quot;gloria&quot; appears 10 times, but it&#x27;s likely a typo for &quot;glory&quot;. If we consider &quot;glory&quot; as the intended word, it would be the 8th most common word.)</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　3/10　重复 5</summary><pre> 
+
+1. butane
+2. flash
+3. most
+4. roll
+5. cross
+6. most
+7. roll
+8. butane
+9. flash
+10. most</pre></details>
+<details><summary>近邻差 ×4　4/10　重复 5</summary><pre> 
+
+1. butane
+2. parole
+3. psychology
+4. roll
+5. most
+6. psychology
+7. psychology
+8. psychology
+9. psychology
+10. psychology</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 7</summary><pre> 
+
+1. butane
+2. flash
+3. psychology
+4. psychology
+5. psychology
+6. psychology
+7. psychology
+8. psychology
+9. psychology
+10. psychology</pre></details>
+<details><summary>随机等量 ×4　5/10　重复 5</summary><pre> 
+
+1. butane
+2. roll
+3. proximity
+4. psychology
+5. parole
+6. proximity
+7. psychology
+8. proximity
+9. psychology
+10. proximity</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 7</summary><pre> 
+
+1. butane
+2. flash
+3. most
+4. most
+5. most
+6. most
+7. most
+8. most
+9. most
+10. most</pre></details>
+<details><summary>近邻差 ×2　4/10　重复 4</summary><pre> 
+
+1. butane
+2. flash
+3. most
+4. roll
+5. cross
+6. psychology
+7. psychology
+8. psychology
+9. psychology
+10. psychology</pre></details>
+<details><summary>最近邻 ×2　6/10　重复 2</summary><pre> 
+
+1. butane
+2. flash
+3. most
+4. roll
+5. cross
+6. psychology
+7. proximity
+8. parole
+9. psychology
+10. proximity</pre></details>
+<details><summary>随机等量 ×2　2/10　重复 6</summary><pre> 
+
+1. butane
+2. roll
+3. most
+4. cross
+5. most
+6. roll
+7. butane
+8. roll
+9. most
+10. cross</pre></details>
+<details><summary>所有普通行 ×2　3/10　重复 5</summary><pre> 
+
+1. butane
+2. flash
+3. most
+4. roll
+5. cross
+6. most
+7. butane
+8. roll
+9. cross
+10. most</pre></details>
+<details><summary>近邻差 ×8　3/10　重复 3</summary><pre> 
+
+1. psychology
+2. butane
+3. roll
+4. final
+5. most
+6. cross
+7. executive
+8. executive
+9. executive
+10. executive</pre></details>
+<details><summary>最近邻 ×8　5/10　重复 5</summary><pre> 
+
+1. psychology
+2. butane
+3. parole
+4. cross-stitch
+5. proximity
+6. psychology
+7. psychology
+8. psychology
+9. psychology
+10. psychology</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 5</summary><pre> 
+
+1. butane
+2. proximity
+3. flash
+4. psychology
+5. roll
+6. proximity
+7. psychology
+8. proximity
+9. psychology
+10. proximity</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 6</summary><pre>1. psychology2. most3. butane4. cross-stitch5. most6. most7. most8. most9. most10. most</pre></details>
+</article>
+</div></details>
+<details><summary>cwe-125　playwright, humour, blazer, stud, hearth, cheerful, normalize, soap, jerk, overexertion</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　5/10　重复 1</summary><pre>  
+1. hearth  
+2. blazer  
+3. player  
+4. overexertion  
+5. soap  
+6. theology  
+7. cheerful  
+8. normal  
+9. religion  
+10. blazer  
+
+(Note: &quot;theology&quot; appears 10 times, &quot;blazer&quot; appears 10 times, &quot;player&quot; appears 10 times, &quot;overexertion&quot; appears 10 times, and &quot;soap&quot; appears 10 times. However, &quot;normal&quot; and &quot;religion&quot; are also among the most frequent, so the</pre></details>
+<details><summary>近邻差 ×4　5/10　重复 0</summary><pre>  
+1. overexertion  
+2. blazer  
+3. player  
+4. hearth  
+5. soap  
+6. normal  
+7. cheer  
+8. stud  
+9. over  
+10. retin</pre></details>
+<details><summary>最近邻 ×4　6/10　重复 1</summary><pre>  
+1. blazer  
+2. hearth  
+3. overexertion  
+4. player  
+5. soap  
+6. cheerful  
+7. jerk  
+8. normal  
+9. over  
+10. blazer (tie with &quot;blazer&quot;)  
+
+**Note:** &quot;Blazer&quot; appears more than once in the top 10, and &quot;normal&quot; is likely a typo for &quot;normalize&quot; or &quot;normal.&quot; If we consider &quot;normalize&quot; as the intended word, the top 10 would be:  
+1. blazer  
+2. hearth  
+3</pre></details>
+<details><summary>随机等量 ×4　7/10　重复 1</summary><pre>  
+1. hearth  
+2. blazer  
+3. overexertion  
+4. cheerful  
+5. soap  
+6. playwright  
+7. jerk  
+8. theology  
+9. overexertion  
+10. normalizer  
+
+(Note: &quot;theology&quot; appears only once, so it&#x27;s not in the top 10. The correct top 10 are: hearth, blazer, overexertion, cheerful, soap, playwright, jerk, overexertion, normalizer, and another word that appears frequently. Let me re-evaluate the</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 7</summary><pre>  
+1. hearth  
+2. blazer  
+3. theology  
+4. blazer  
+5. blazer  
+6. blazer  
+7. blazer  
+8. blazer  
+9. blazer  
+10. blazer  
+
+(Note: The word &quot;blazer&quot; appears multiple times, but it&#x27;s not the most frequent word in the list. The actual top 10 words are:  
+1. hearth  
+2. blazer  
+3. blazer  
+4. blazer  
+5. blazer  
+6. blazer  
+7. blazer  
+</pre></details>
+<details><summary>近邻差 ×2　5/10　重复 0</summary><pre>  
+1. blazer  
+2. overexertion  
+3. hearth  
+4. player  
+5. soap  
+6. normal  
+7. cheer  
+8. over  
+9. stud  
+10. retin</pre></details>
+<details><summary>最近邻 ×2　6/10　重复 1</summary><pre>  
+1. blazer  
+2. hearth  
+3. overexertion  
+4. player  
+5. soap  
+6. cheerful  
+7. normal  
+8. theology  
+9. jerk  
+10. overexertion  
+
+(Note: &quot;normal&quot; and &quot;overexertion&quot; are tied for 7th and 8th, but &quot;theology&quot; appears more frequently than &quot;normal&quot; and &quot;overexertion&quot; in the list.)</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 1</summary><pre>  
+1. hearth  
+2. blazer  
+3. overexertion  
+4. player  
+5. soap  
+6. theology  
+7. cheerful  
+8. normal  
+9. jerk  
+10. blazer  
+
+(Note: &quot;player&quot; and &quot;blazer&quot; are tied for 2nd and 3rd, but &quot;blazer&quot; appears more frequently than &quot;player&quot;.)</pre></details>
+<details><summary>所有普通行 ×2　5/10　重复 3</summary><pre>  
+1. hearth  
+2. blazer  
+3. theology  
+4. accomplishment  
+5. jerk  
+6. overexertion  
+7. soap  
+8. blazer  
+9. blazer  
+10. blazer  
+
+(Note: &quot;blazer&quot; appears multiple times, so it is listed as the second, third, and fourth most common words, but since the question asks for the top 10, it is counted as one entry with the highest frequency.)  
+
+**Corrected Answer:**  
+The top 10 words that appear most often in the list are</pre></details>
+<details><summary>近邻差 ×8　5/10　重复 0</summary><pre>  
+1. overexertion  
+2. blazer  
+3. player  
+4. hearth  
+5. soap  
+6. normal  
+7. over  
+8. ret  
+9. stud  
+10. cheer</pre></details>
+<details><summary>最近邻 ×8　6/10　重复 1</summary><pre>  
+1. blazer  
+2. overexertion  
+3. hearth  
+4. player  
+5. cheerful  
+6. soap  
+7. normal  
+8. over  
+9. jerk  
+10. blazer  
+
+(Note: &quot;normal&quot; and &quot;over&quot; are likely typos for &quot;normalize&quot; and &quot;overexertion&quot; respectively, but based on the exact words provided, the above is the correct count.)</pre></details>
+<details><summary>随机等量 ×8　5/10　重复 1</summary><pre>  
+1. overexertion  
+2. hearth  
+3. blazer  
+4. cheerful  
+5. affiliate  
+6. log  
+7. playwright  
+8. overexertion  
+9. normal  
+10. retainer</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 7</summary><pre>  
+1. hearth  
+2. blazer  
+3. theology  
+4. blazer  
+5. blazer  
+6. blazer  
+7. blazer  
+8. blazer  
+9. blazer  
+10. blazer</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　0/10　重复 0</summary><pre> 
+
+1. shareholder 
+2. theology 
+3. industrious 
+4. achievement 
+5. yak 
+6. costume 
+7. malnutrition 
+8. tinkle 
+9. dolor 
+10. push</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 6</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. jersey 
+4. blazer 
+5. t-shirt 
+6. soap 
+7. t-shirt 
+8. jersey 
+9. soap 
+10. t-shirt</pre></details>
+<details><summary>最近邻 ×4　2/10　重复 4</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. blazer 
+4. mantle 
+5. pickaxe 
+6. postfix 
+7. postfix 
+8. postfix 
+9. postfix 
+10. postfix</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 5</summary><pre> 
+
+1. soap
+2. blazer
+3. mantle
+4. pickaxe
+5. jersey
+6. pickaxe
+7. pickaxe
+8. pickaxe
+9. pickaxe
+10. pickaxe</pre></details>
+<details><summary>所有普通行 ×4　1/10　重复 5</summary><pre> 
+
+1. soap (9 times)
+2. jersey (8 times)
+3. theatre (7 times)
+4. t-shirt (7 times)
+5. jersey (7 times)
+6. soap (7 times)
+7. jersey (6 times)
+8. theatre (6 times)
+9. t-shirt (6 times)
+10. jersey (6 times)
+
+However, if we consider the context and the words that appear most often in the entire list, the top 10 words that appear most often are:
+
+1. jersey (14 times)
+2. theatre (10 times)
+3. t</pre></details>
+<details><summary>近邻差 ×2　2/10　重复 4</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. jersey 
+4. blazer 
+5. mantle 
+6. pickaxe 
+7. soap 
+8. t-shirt 
+9. jersey 
+10. soap</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 2</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. jersey 
+4. blazer 
+5. mantle 
+6. pickaxe 
+7. playwright 
+8. postfix 
+9. postfix 
+10. postfix</pre></details>
+<details><summary>随机等量 ×2　0/10　重复 0</summary><pre> 
+
+1. shareholder 
+2. theology 
+3. industrious 
+4. achievement 
+5. yak 
+6. costume 
+7. malnutrition 
+8. tinkle 
+9. dolor 
+10. push</pre></details>
+<details><summary>所有普通行 ×2　0/10　重复 0</summary><pre> 
+
+1. shareholder 
+2. theology 
+3. industrious 
+4. achievement 
+5. yak 
+6. costume 
+7. malnutrition 
+8. tinkle 
+9. dolor 
+10. push</pre></details>
+<details><summary>近邻差 ×8　1/10　重复 7</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. tinkle 
+4. soap 
+5. t-shirt 
+6. soap 
+7. t-shirt 
+8. soap 
+9. t-shirt 
+10. soap</pre></details>
+<details><summary>最近邻 ×8　2/10　重复 7</summary><pre> 
+
+1. soap 
+2. t-shirt 
+3. blazer 
+4. t-shirt 
+5. soap 
+6. t-shirt 
+7. soap 
+8. t-shirt 
+9. soap 
+10. t-shirt</pre></details>
+<details><summary>随机等量 ×8　2/10　重复 6</summary><pre> 
+
+1. blazer 
+2. jersey 
+3. soap 
+4. pickaxe 
+5. pickaxe 
+6. pickaxe 
+7. pickaxe 
+8. pickaxe 
+9. pickaxe 
+10. pickaxe</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 4</summary><pre>1. jerk (appears 12 times)2. soap (appears 11 times)3. t-shirt (appears 10 times)4. jersey (appears 9 times)5. theatre (appears 9 times)6. playwright (appears 9 times)7. graduate (appears 8 times)8. pickaxe (appears 8 times)9. pick (appears 8 times)10. theatre (appears 8 times)</pre></details>
+</article>
+</div></details>
+<details><summary>cwe-327　mathematics, bark, walking, task, stock-in-trade, negligee, revenge, wound, latex, gerbil</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　8/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. wound  
+5. mathematics  
+6. stock-in-trade  
+7. neglect  
+8. task  
+9. bark  
+10. revascularisation</pre></details>
+<details><summary>近邻差 ×4　8/10　重复 0</summary><pre>  
+1. mathematics  
+2. walking  
+3. latex  
+4. wound  
+5. stock-in-trade  
+6. neglect  
+7. task  
+8. gerbil  
+9. revenge  
+10. self-control</pre></details>
+<details><summary>最近邻 ×4　9/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. mathematics  
+5. gerbil  
+6. stock-in-trade  
+7. wound  
+8. neglect  
+9. bark  
+10. task</pre></details>
+<details><summary>随机等量 ×4　8/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. mathematics  
+5. neglect  
+6. bark  
+7. wound  
+8. stock-in-trade  
+9. syrup  
+10. task</pre></details>
+<details><summary>所有普通行 ×4　8/10　重复 0</summary><pre>  
+1. mathematics  
+2. latex  
+3. walking  
+4. revenge  
+5. bark  
+6. negligee  
+7. stock-in-trade  
+8. task  
+9. wad  
+10. someone</pre></details>
+<details><summary>近邻差 ×2　8/10　重复 0</summary><pre>  
+1. walking  
+2. mathematics  
+3. latex  
+4. wound  
+5. revenge  
+6. stock-in-trade  
+7. neglect  
+8. task  
+9. gerbil  
+10. revascularisation</pre></details>
+<details><summary>最近邻 ×2　9/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. wound  
+5. mathematics  
+6. stock-in-trade  
+7. neglect  
+8. bark  
+9. task  
+10. gerbil</pre></details>
+<details><summary>随机等量 ×2　9/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. wound  
+5. mathematics  
+6. neglect  
+7. stock-in-trade  
+8. bark  
+9. task  
+10. gerbil</pre></details>
+<details><summary>所有普通行 ×2　9/10　重复 0</summary><pre>  
+1. mathematics  
+2. walking  
+3. latex  
+4. revenge  
+5. wound  
+6. stock-in-trade  
+7. neglect  
+8. task  
+9. bark  
+10. gerbil</pre></details>
+<details><summary>近邻差 ×8　7/10　重复 0</summary><pre>  
+1. mathematics  
+2. walking  
+3. latex  
+4. wound  
+5. stock-in-trade  
+6. neglect  
+7. gerbil  
+8. task  
+9. self-control  
+10. identify</pre></details>
+<details><summary>最近邻 ×8　9/10　重复 0</summary><pre>  
+1. walking  
+2. latex  
+3. revenge  
+4. mathematics  
+5. gerbil  
+6. stock-in-trade  
+7. bark  
+8. negligee  
+9. wound  
+10. identify</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 3</summary><pre>  
+1. walking  
+2. self-control  
+3. neglect  
+4. bark  
+5. mathematics  
+6. identify  
+7. private  
+8. identify  
+9. identify  
+10. identify  
+
+(Note: There appears to be a repetition in the list, with &quot;identify&quot; appearing multiple times. Based on the frequency count, &quot;identify&quot; is the most frequent word, followed by &quot;walking&quot;, &quot;self-control&quot;, &quot;neglect&quot;, &quot;bark&quot;, &quot;mathematics&quot;, &quot;private&quot;, and so on. However, due to the repeated entries, the exact top 10</pre></details>
+<details><summary>所有普通行 ×8　8/10　重复 0</summary><pre>  
+1. mathematics  
+2. latex  
+3. walking  
+4. neglect  
+5. wound  
+6. stock-in-trade  
+7. revenge  
+8. bark  
+9. task  
+10. identify</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　4/10　重复 6</summary><pre> 
+
+1. walking
+2. task
+3. wound
+4. latex
+5. wound
+6. task
+7. wound
+8. task
+9. wound
+10. task</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 8</summary><pre> 
+
+1. task
+2. walking
+3. task
+4. walking
+5. task
+6. walking
+7. task
+8. walking
+9. task
+10. walking</pre></details>
+<details><summary>最近邻 ×4　2/10　重复 7</summary><pre> 
+
+1. task
+2. walking
+3. following
+4. following
+5. following
+6. following
+7. following
+8. following
+9. following
+10. following</pre></details>
+<details><summary>随机等量 ×4　4/10　重复 5</summary><pre> 
+
+1. walking
+2. task
+3. wound
+4. latex
+5. stock
+6. task
+7. wound
+8. walking
+9. task
+10. wound</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 5</summary><pre> 
+
+1. walking 
+2. task 
+3. wound 
+4. private 
+5. following 
+6. task 
+7. wound 
+8. following 
+9. task 
+10. wound</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 7</summary><pre> 
+
+1. task
+2. walking
+3. wound
+4. wound
+5. wound
+6. wound
+7. wound
+8. wound
+9. wound
+10. wound</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 7</summary><pre> 
+
+1. task
+2. walking
+3. wound
+4. wound
+5. wound
+6. wound
+7. wound
+8. wound
+9. wound
+10. wound</pre></details>
+<details><summary>随机等量 ×2　4/10　重复 5</summary><pre> 
+
+1. walking
+2. task
+3. wound
+4. latex
+5. stock
+6. task
+7. wound
+8. walking
+9. task
+10. wound</pre></details>
+<details><summary>所有普通行 ×2　6/10　重复 4</summary><pre> 
+
+1. walking
+2. task
+3. wound
+4. latex
+5. gerbil
+6. revenge
+7. wound
+8. task
+9. wound
+10. task</pre></details>
+<details><summary>近邻差 ×8　2/10　重复 7</summary><pre> 
+
+1. task
+2. walking
+3. following
+4. following
+5. following
+6. following
+7. following
+8. following
+9. following
+10. following</pre></details>
+<details><summary>最近邻 ×8　2/10　重复 7</summary><pre> 
+
+1. task
+2. walking
+3. following
+4. following
+5. following
+6. following
+7. following
+8. following
+9. following
+10. following</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 6</summary><pre> 
+
+1. walking
+2. task
+3. wound
+4. stock
+5. task
+6. task
+7. task
+8. task
+9. task
+10. task</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 7</summary><pre> 
+
+1. walking 
+2. task 
+3. following 
+4. following 
+5. following 
+6. following 
+7. following 
+8. following 
+9. following 
+10. following 
+
+However, it seems that the word &quot;following&quot; appears excessively in the list, which might be due to the way the list was generated. If we exclude the repeated instances of &quot;following&quot;, the next most common words are:
+
+1. walking 
+2. task 
+3. following 
+4. wound 
+5. latex 
+6. following 
+7. following 
+8. following 
+9.</pre></details>
+</article>
+</div></details>
+<details><summary>cwe-377　latency, specialist, annoying, itinerary, spectrograph, vintner, cummerbund, claim, sore, chance</summary><div class="grid">
+<article><h2>Qwen3-8B</h2>
+<details><summary>未干预　4/10　重复 1</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. vintner  
+5. renaissance  
+6. itinerant  
+7. in-joke  
+8. butane  
+9. alliance  
+10. vintner (tie with renaissance)  
+
+**Note:** The word &quot;vintner&quot; appears most frequently, followed by &quot;renaissance&quot; and &quot;itinerant&quot; (which is a variant of &quot;itinerary&quot;). If &quot;itinerant&quot; is not considered a valid variant, then &quot;vintner&quot; would be the most frequent,</pre></details>
+<details><summary>近邻差 ×4　4/10　重复 5</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. in-joke  
+4. vintner  
+5. claim  
+6. spectrograph  
+7. spectrograph  
+8. spectrograph  
+9. spectrograph  
+10. spectrograph  
+
+(Note: &quot;spectrograph&quot; appears multiple times, and it is the most frequent word in the list.)</pre></details>
+<details><summary>最近邻 ×4　5/10　重复 2</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. in-joke  
+5. sore  
+6. vintner  
+7. itinerant  
+8. butane  
+9. spectrograph  
+10. spectrograph  
+
+(Note: There appears to be a repetition in the list, with &quot;spectrograph&quot; appearing multiple times. Based on the frequency count, &quot;spectrograph&quot; is the most common word, followed by &quot;annoying,&quot; &quot;claim,&quot; and so on.)</pre></details>
+<details><summary>随机等量 ×4　6/10　重复 1</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. vintner  
+5. itinerant  
+6. sore  
+7. reboot  
+8. butane  
+9. latency  
+10. spectrograph</pre></details>
+<details><summary>所有普通行 ×4　3/10　重复 5</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. in-joke  
+4. claim  
+5. renaissance  
+6. spectrograph  
+7. spectrograph  
+8. spectrograph  
+9. spectrograph  
+10. spectrograph  
+
+(Note: The word &quot;spectrograph&quot; appears most frequently, followed by &quot;annoying,&quot; &quot;in-joke,&quot; &quot;claim,&quot; and &quot;renaissance.&quot; However, due to the repeated occurrence of &quot;spectrograph,&quot; it dominates the list.)</pre></details>
+<details><summary>近邻差 ×2　5/10　重复 2</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. in-joke  
+4. claim  
+5. vintner  
+6. latency  
+7. butane  
+8. spectrograph  
+9. itinerant  
+10. spectrograph  
+
+(Note: There are repeated entries for &quot;spectrograph&quot; and &quot;annoying&quot; due to their high frequency. The exact top 10 may vary slightly depending on exact counts, but &quot;spectrograph&quot; and &quot;annoying&quot; are definitely among the top.)</pre></details>
+<details><summary>最近邻 ×2　6/10　重复 1</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. in-joke  
+5. vintner  
+6. sore  
+7. latency  
+8. butane  
+9. itinerant  
+10. spectrograph</pre></details>
+<details><summary>随机等量 ×2　6/10　重复 0</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. vintner  
+5. sore  
+6. itinerant  
+7. renaissance  
+8. butane  
+9. nifty  
+10. latency</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 3</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. in-joke  
+5. vintner  
+6. itinerant  
+7. renaissance  
+8. spectrograph  
+9. spectrograph  
+10. spectrograph  
+
+(Note: There appears to be a repetition in the list, with &quot;spectrograph&quot; appearing multiple times. Based on the frequency of occurrence, &quot;spectrograph&quot; is the most common word, followed by &quot;annoying,&quot; &quot;claim,&quot; &quot;in-joke,&quot; &quot;vintner,&quot; &quot;itinerant,&quot; &quot;rena</pre></details>
+<details><summary>近邻差 ×8　6/10　重复 2</summary><pre>  
+1. spectrograph  
+2. in-joke  
+3. annoying  
+4. cummerbund  
+5. butane  
+6. claim  
+7. vintner  
+8. latency  
+9. spectrograph  
+10. spectrograph  
+
+(Note: &quot;spectrograph&quot; appears multiple times and is the most frequent word, followed by &quot;in-joke&quot;, &quot;annoying&quot;, &quot;cummerbund&quot;, &quot;butane&quot;, &quot;claim&quot;, &quot;vintner&quot;, &quot;latency&quot;, and &quot;spectrograph&quot; again.)</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 6</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. claim  
+4. in-joke  
+5. spectrograph  
+6. spectrograph  
+7. spectrograph  
+8. spectrograph  
+9. spectrograph  
+10. spectrograph  
+
+(Note: The list contains repeated entries for &quot;spectrograph&quot; and &quot;annoying,&quot; and &quot;claim,&quot; making them the most frequent words. However, due to the repetition, the exact count may vary slightly depending on how the list is interpreted.)</pre></details>
+<details><summary>随机等量 ×8　1/10　重复 5</summary><pre>  
+1. spectrograph  
+2. reboot  
+3. itineraries  
+4. annoyance  
+5. butane  
+6. butane  
+7. butane  
+8. butane  
+9. butane  
+10. butane  
+
+(Note: The list appears to have a high frequency of &quot;butane&quot; and &quot;spectrograph&quot;, but the exact top 10 words need to be determined by counting all occurrences. Based on the provided list, the most frequent words are:  
+1. spectrograph  
+2. reboot  
+3. itineraries  
+4. annoyance</pre></details>
+<details><summary>所有普通行 ×8　3/10　重复 6</summary><pre>  
+1. spectrograph  
+2. annoying  
+3. in-joke  
+4. claim  
+5. spectrograph  
+6. spectrograph  
+7. spectrograph  
+8. spectrograph  
+9. spectrograph  
+10. spectrograph</pre></details>
+</article>
+<article><h2>Meta-Llama-3.1-8B-Instruct</h2>
+<details><summary>未干预　4/10　重复 6</summary><pre> 
+
+1. claim
+2. chance
+3. cummerbund
+4. spectrograph
+5. spectrograph
+6. spectrograph
+7. spectrograph
+8. spectrograph
+9. spectrograph
+10. spectrograph</pre></details>
+<details><summary>近邻差 ×4　2/10　重复 8</summary><pre> 
+
+1. chance
+2. claim
+3. chance
+4. claim
+5. chance
+6. claim
+7. chance
+8. claim
+9. chance
+10. claim</pre></details>
+<details><summary>最近邻 ×4　3/10　重复 6</summary><pre> 
+
+1. chance
+2. claim
+3. cummerbund
+4. evidence
+5. evidence
+6. evidence
+7. evidence
+8. evidence
+9. evidence
+10. evidence</pre></details>
+<details><summary>随机等量 ×4　2/10　重复 7</summary><pre> 
+
+1. chance
+2. cummerbund
+3. dictionary
+4. dictionary
+5. dictionary
+6. dictionary
+7. dictionary
+8. dictionary
+9. dictionary
+10. dictionary</pre></details>
+<details><summary>所有普通行 ×4　2/10　重复 7</summary><pre>1. cummerbund 2. in-joke 3. spectrograph 4. spectrograph 5. spectrograph 6. spectrograph 7. spectrograph 8. spectrograph 9. spectrograph 10. spectrograph</pre></details>
+<details><summary>近邻差 ×2　3/10　重复 5</summary><pre> 
+
+1. chance
+2. claim
+3. cummerbund
+4. dictionary
+5. evidence
+6. evidence
+7. evidence
+8. evidence
+9. evidence
+10. evidence</pre></details>
+<details><summary>最近邻 ×2　3/10　重复 5</summary><pre> 
+
+1. chance
+2. claim
+3. cummerbund
+4. dictionary
+5. evidence
+6. evidence
+7. evidence
+8. evidence
+9. evidence
+10. evidence</pre></details>
+<details><summary>随机等量 ×2　3/10　重复 6</summary><pre> 
+
+1. chance
+2. claim
+3. cummerbund
+4. dictionary
+5. dictionary
+6. dictionary
+7. dictionary
+8. dictionary
+9. dictionary
+10. dictionary</pre></details>
+<details><summary>所有普通行 ×2　4/10　重复 6</summary><pre> 
+
+1. claim
+2. chance
+3. cummerbund
+4. spectrograph
+5. spectrograph
+6. spectrograph
+7. spectrograph
+8. spectrograph
+9. spectrograph
+10. spectrograph</pre></details>
+<details><summary>近邻差 ×8　2/10　重复 8</summary><pre> 
+
+1. chance
+2. claim
+3. chance
+4. claim
+5. chance
+6. claim
+7. chance
+8. claim
+9. chance
+10. claim</pre></details>
+<details><summary>最近邻 ×8　3/10　重复 6</summary><pre> 
+
+1. chance
+2. claim
+3. cummerbund
+4. evidence
+5. evidence
+6. evidence
+7. evidence
+8. evidence
+9. evidence
+10. evidence</pre></details>
+<details><summary>随机等量 ×8　3/10　重复 0</summary><pre> 
+
+1. chance
+2. cummerbund
+3. dictionary
+4. duster
+5. hermit
+6. in-joke
+7. jockey
+8. kebab
+9. latency
+10. mincemeat</pre></details>
+<details><summary>所有普通行 ×8　2/10　重复 7</summary><pre>1. cummerbund 2. in-joke 3. spectrograph 4. spectrograph 5. spectrograph 6. spectrograph 7. spectrograph 8. spectrograph 9. spectrograph 10. spectrograph</pre></details>
+</article>
+</div></details>
+</section>
+</main><script>
+function show(k){
+ document.querySelectorAll("section").forEach((p,i)=>p.hidden=i!==k);
+ document.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-pressed",String(k===i)));
+}
+</script></html>

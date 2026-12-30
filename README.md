@@ -4,6 +4,24 @@
 
 ## 查看进度
 
+[固定字节预算下，精度会改变删除顺序吗](docs/allocation_focus.md) · [1,533 条生成的整篇档位上限复算](results/allocation_ceiling/summary.json)（2026-12-29）
+
+[哪些文档值得多做一次 KV 重放](docs/replay_choice.md) · [分任务对照](results/replay_choice/by_task.csv) · [容量与时间上限](results/replay_choice/cost.json)
+
+[免重放压缩查新与立项判断](docs/replay_novelty.md) · [六问成本复算](src/replay_value.py)（2026-12-29）
+
+[什么时候值得压缩一份待复用的文档](docs/usage.md) · [六问计时与回答](results/usage/timing.md) · [同题质量](results/usage/quality.md) · [本地文件读取](results/usage/reload.md) · [原有 GPU 记录复核](results/usage/legacy_gpu.md)
+
+[阶段评估、研究目标与下一次验证建议](docs/research_checkpoint.md)（2026-12-29）
+
+[同一份 128× 缓存上的注意力干预](docs/frequency_attention_findings.md) · [逐题查看](docs/frequency_attention_view.html) · [设计与复现](docs/frequency_attention.md)
+
+[词频实验结论](docs/frequency_findings.md) · [逐题查看模型回答](docs/frequency_view.html) · [实验设计与复现](docs/frequency.md)（2026-12-29，已完成）
+
+[压缩失分、四个方向的局限与验证方案](docs/failure_analysis.md)（旧队列暂停中）
+
+[压缩方案研究价值复评](docs/research_value.md) · [旧样本同题复算](results/value_review/old.md)
+
 [最新核验总表](results/PROGRESS.md) · [按时间记录的结论与待验证问题](docs/RESEARCH_LOG.md)
 
 [Qwen 与 Llama 的官方预测复核](docs/public_matrix.md) · [开发集跨预算检查](results/gate_transfer.md)
@@ -36,7 +54,7 @@
 
 [新增位置的配对干预](docs/relay_cpu.md) · [轨迹结果](results/relay_cpu/report.md)
 
-[初读与重放的概率差重排](docs/copy_cpu.md) · [重排结果](results/copy_cpu/report.md)
+[初读与重放的概率差重排](docs/copy_cpu.md) · [初筛结论与 UUID 干预](docs/copy_findings.md) · [重排结果](results/copy_cpu/report.md)
 
 [从压缩码直接推理](docs/direct.md) · [模型输出核验和单层读取时间](results/direct/report.md)
 

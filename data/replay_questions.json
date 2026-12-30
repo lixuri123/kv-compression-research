@@ -1,0 +1,52 @@
+{
+  "qa_1-071": [
+    {"question": "What kind of arches characterized Norman windows and doorways?", "answers": ["rounded arches", "rounded"], "passage": 1},
+    {"question": "Where did Bohemond's Normans land in 1107?", "answers": ["Valona"], "passage": 10},
+    {"question": "Who forced Ethelred from his kingdom in 1013?", "answers": ["Sweyn Forkbeard"], "passage": 20}
+  ],
+  "qa_1-114": [
+    {"question": "What running time does recognizing doubled binary strings require on a single-tape Turing machine?", "answers": ["quadratic time", "quadratic"], "passage": 1},
+    {"question": "What is the term for transforming one computational problem into another?", "answers": ["reduction"], "passage": 11},
+    {"question": "How many of Germany's largest cities must the 2000-kilometre route pass through?", "answers": ["15"], "passage": 19}
+  ],
+  "qa_1-125": [
+    {"question": "Which machine model is given as an alternative to standard multi-tape Turing machines?", "answers": ["random access machines"], "passage": 1},
+    {"question": "Who developed an axiomatic complexity theory in 1967?", "answers": ["Manuel Blum"], "passage": 9},
+    {"question": "Which sorting algorithm is used to illustrate the effect of pivoting on running time?", "answers": ["quicksort"], "passage": 18}
+  ],
+  "qa_1-327": [
+    {"question": "California's geographic north-south midpoint is about 11 miles south of which city?", "answers": ["San Jose"], "passage": 2},
+    {"question": "What resource does Southern California's economy heavily depend on for transport?", "answers": ["petroleum"], "passage": 11},
+    {"question": "Which professional snowboarder is listed as living in southern California?", "answers": ["Shaun White"], "passage": 19}
+  ],
+  "qa_1-377": [
+    {"question": "Which Nevada city marks the eastward reach of the Southern California Megaregion?", "answers": ["Las Vegas"], "passage": 1},
+    {"question": "Which sport are increasing numbers of southern California high schools adding as an official sport?", "answers": ["Rugby"], "passage": 10},
+    {"question": "Which part of Irvine includes the Jamboree Business Parks?", "answers": ["West Irvine"], "passage": 18}
+  ],
+  "qa_2-071": [
+    {"question": "What is the full first name of the singer Mac Wiseman?", "answers": ["Malcolm"], "passage": 2},
+    {"question": "What neighborhood of East Hampton is the Grey Gardens estate in?", "answers": ["Georgica Pond"], "passage": 16},
+    {"question": "Which French region has Strasbourg as its capital?", "answers": ["Grand Est"], "passage": 29}
+  ],
+  "qa_2-114": [
+    {"question": "In which part of New York does J. F. Englert reside?", "answers": ["Manhattan"], "passage": 2},
+    {"question": "Which city is home to the main campus of the University of Delaware?", "answers": ["Newark"], "passage": 15},
+    {"question": "Who first collected Dierama pendulum in 1772?", "answers": ["Carl Peter Thunberg"], "passage": 30}
+  ],
+  "qa_2-125": [
+    {"question": "Which river runs alongside Ada Foah in Ghana?", "answers": ["Volta River", "Volta"], "passage": 2},
+    {"question": "Which British tribe did Togodumnus rule?", "answers": ["Catuvellauni"], "passage": 16},
+    {"question": "In which Swiss city was Al Ulmer's father born?", "answers": ["Zurich"], "passage": 30}
+  ],
+  "qa_2-327": [
+    {"question": "Which venue hosted UFC 140 in Toronto?", "answers": ["Air Canada Centre"], "passage": 1},
+    {"question": "Which country did Emily Vanhoutte represent at Miss Earth 2014?", "answers": ["Belgium"], "passage": 10},
+    {"question": "In which city was Hip Hop Since 1978 based?", "answers": ["New York City"], "passage": 19}
+  ],
+  "qa_2-377": [
+    {"question": "At which circuit did the 2013 Monaco GP2 Series round take place?", "answers": ["Circuit de Monaco"], "passage": 1},
+    {"question": "What is the English common name of Tibouchina heteromalla?", "answers": ["silverleafed princess flower"], "passage": 10},
+    {"question": "Who coined the term Workflow Resource Planning in 2003?", "answers": ["Charles Lim Chee Pang"], "passage": 19}
+  ]
+}
